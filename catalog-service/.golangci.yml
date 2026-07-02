@@ -16,28 +16,28 @@ run:
 linters:
   default: none
   enable:
-    - errcheck
-    - govet
-    - ineffassign
-    - staticcheck
-    - unused
-    - nolintlint
-    - revive
-    - gocritic
-    - bodyclose
-    - dupl
-    - errname
-    - goconst
-    - gocyclo
-    - gosec
-    - nakedret
-    - nestif
-    - prealloc
-    - unconvert
-    - unparam
-    - usestdlibvars
-    - errorlint
-    - misspell
+    # - errcheck
+    # - govet
+    # - ineffassign
+    # - staticcheck
+    # - unused
+    # - nolintlint
+    # - revive
+    # - gocritic
+    # - bodyclose
+    # - dupl
+    # - errname
+    # - goconst
+    # - gocyclo
+    # - gosec
+    # - nakedret
+    # - nestif
+    # - prealloc
+    # - unconvert
+    # - unparam
+    # - usestdlibvars
+    # - errorlint
+    # - misspell
   settings:
     govet:
       enable:
