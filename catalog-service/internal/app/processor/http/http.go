@@ -17,22 +17,9 @@ type httpProc struct {
 }
 
 func NewHTTP(hHealth rhandler.Health, cfg section.ProcessorWebServer) *httpProc {
-	// TODO: реализуйте
-	//
-	// Шаг 1: Создайте роутер
-	// - r := mux.NewRouter()
 	r := mux.NewRouter()
-	//
-	// Шаг 2: Зарегистрируйте NotFoundHandler
-	// - r.NotFoundHandler = http.HandlerFunc(handlerNotFound)
 	r.NotFoundHandler = http.HandlerFunc(handlerNotFound)
-	//
-	// Шаг 3: Зарегистрируйте health-check
-	// - vGenericRegHealthCheck(r, hHealth)
 	vGenericRegHealthCheck(r, hHealth)
-	//
-	// Шаг 4: Логирование маршрутов (опционально)
-	// - Используйте r.Walk() для вывода зарегистрированных путей
 	r.Walk(func(route *mux.Route, router *mux.Router, ancestors []*mux.Route) error {
 		path, _ := route.GetPathTemplate()
 		methods, _ := route.GetMethods()
