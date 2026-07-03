@@ -8,7 +8,6 @@ type (
 	}
 
 	RepositoryPostgres struct {
-		// TODO: Реализуйте поля для подключения к PostgreSQL
 		Address      string        `required:"true"`
 		Username     string        `required:"true"`
 		Password     string        `required:"true"`
