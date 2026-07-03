@@ -8,6 +8,6 @@ type (
 
 	ProcessorWebServer struct {
 		// TODO: Добавьте поле ListenPort (uint32)
-		ListenPort uint32 `default:":8080" split_words:"true"`
+		ListenPort uint32 `default:"8080" split_words:"true"`
 	}
 )
