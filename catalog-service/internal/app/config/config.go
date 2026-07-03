@@ -18,9 +18,9 @@ type Config struct {
 var Root Config
 
 func Load() {
-	_ = godotenv.Load(".env")
+	_ = godotenv.Load()
 	err := envconfig.Process("APP", &Root)
 	if err != nil {
-		log.Fatal(err.Error())
+		log.Fatalf("fail to load .env: %s", err.Error())
 	}
 }
