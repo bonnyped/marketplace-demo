@@ -21,6 +21,6 @@ func Load() {
 	_ = godotenv.Load()
 	err := envconfig.Process("APP", &Root)
 	if err != nil {
-		log.Fatalf("fail to load .env: %s", err.Error())
+		log.Fatalf("Failed to load config: %v", err)
 	}
 }
