@@ -6,13 +6,16 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/uptrace/bun"
-
-	"github.com/bonnyped/catalog-service/internal/app/config/section"
 	"github.com/uptrace/bun/dialect/pgdialect"
 	"github.com/uptrace/bun/driver/pgdriver"
+	"github.com/uptrace/bun/migrate"
+
+	"github.com/bonnyped/catalog-service/internal/app/config/section"
+	"github.com/bonnyped/catalog-service/migration"
 )
 
 type (
@@ -28,6 +31,87 @@ type (
 
 func (c *Client) GetRawBunDB() *bun.DB {
 	return c.rawBunDB
+}
+
+func (c *Client) Migrate(ctx context.Context) (oldVer, newVer int64, err error) {
+	migrations := migrate.NewMigrations()
+
+	if err := migrations.Discover(migration.Postgres); err != nil {
+		return 0, 0, fmt.Errorf("failed to discover migrations: %w", err)
+	}
+
+	m := migrate.NewMigrator(c.rawBunDB, migrations, migrate.WithTableName(c.cfg.MigrationTable))
+
+	if err := m.Init(ctx); err != nil {
+		return 0, 0, fmt.Errorf("failed to discover migrations: %w", err)
+	}
+
+	oldVer, err = getOldVer(ctx, m)
+	if err != nil {
+		return 0, 0, fmt.Errorf("failed to get applied migrations: %w", err)
+	}
+
+	mg, err := m.Migrate(ctx)
+	if err != nil {
+		return 0, 0, fmt.Errorf("failed to apply migrations: %w", err)
+	}
+
+	newVer, err = getNewVer(oldVer, mg)
+	if err != nil {
+		return oldVer, oldVer, fmt.Errorf("failed to get new version of migrations: %w", err)
+	}
+
+	return oldVer, newVer, nil
+}
+
+func getNewVer(oldVer int64, mg *migrate.MigrationGroup) (int64, error) {
+	if mg.IsZero() {
+		return oldVer, nil
+	}
+
+	newVer := oldVer
+
+	for _, m := range mg.Migrations {
+		n, err := getMigrationNum(m)
+		if err != nil {
+			return oldVer, err
+		}
+
+		if n > newVer {
+			newVer = n
+		}
+	}
+
+	return newVer, nil
+}
+
+func getOldVer(ctx context.Context, migrator *migrate.Migrator) (int64, error) {
+	var oldVer int64
+
+	ms, err := migrator.AppliedMigrations(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	if len(ms) == 0 {
+		return 0, nil
+	}
+
+	oldVer, err = getMigrationNum(ms[0])
+	if err != nil {
+		return oldVer, err
+	}
+
+	return oldVer, nil
+}
+
+func getMigrationNum(m migrate.Migration) (int64, error) {
+	n, err := strconv.ParseInt(m.Name, 10, 64)
+	if err != nil {
+		return 0, err
+	}
+
+	return n, nil
 }
 
 func NewClient(ctx context.Context, cfg section.RepositoryPostgres) (*Client, error) {
@@ -56,7 +140,8 @@ func NewClient(ctx context.Context, cfg section.RepositoryPostgres) (*Client, er
 	return &(Client{
 		_bunDB:   bunDB,
 		rawBunDB: bunDB,
-		cfg:      cfg}), nil
+		cfg:      cfg,
+	}), nil
 }
 
 func makeDSN(cfg section.RepositoryPostgres) string {
