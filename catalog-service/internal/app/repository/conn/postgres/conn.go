@@ -49,7 +49,7 @@ func (c *Client) Migrate(ctx context.Context) (oldVer, newVer int64, err error) 
 	m := migrate.NewMigrator(c.rawBunDB, migrations, opts...)
 
 	if err := m.Init(ctx); err != nil {
-		return 0, 0, fmt.Errorf("failed to discover migrations: %w", err)
+		return 0, 0, fmt.Errorf("failed to init migrator: %w", err)
 	}
 
 	oldVer, err = getOldVer(ctx, m)
