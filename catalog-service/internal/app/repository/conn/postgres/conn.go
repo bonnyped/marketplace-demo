@@ -40,7 +40,13 @@ func (c *Client) Migrate(ctx context.Context) (oldVer, newVer int64, err error) 
 		return 0, 0, fmt.Errorf("failed to discover migrations: %w", err)
 	}
 
-	m := migrate.NewMigrator(c.rawBunDB, migrations, migrate.WithTableName(c.cfg.MigrationTable))
+	opts := []migrate.MigratorOption{
+		migrate.WithTableName(c.cfg.MigrationTable),
+		migrate.WithLocksTableName(c.cfg.MigrationTable + "_lock"),
+		migrate.WithMarkAppliedOnSuccess(true),
+	}
+
+	m := migrate.NewMigrator(c.rawBunDB, migrations, opts...)
 
 	if err := m.Init(ctx); err != nil {
 		return 0, 0, fmt.Errorf("failed to discover migrations: %w", err)
