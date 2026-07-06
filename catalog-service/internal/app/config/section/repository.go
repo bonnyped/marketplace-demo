@@ -14,5 +14,7 @@ type (
 		Name         string        `required:"true"`
 		ReadTimeout  time.Duration `default:"5s" split_words:"true"`
 		WriteTimeout time.Duration `default:"5s" split_words:"true"`
+
+		MigrationTable string `split_words:"true" default:"schema_migrations"`
 	}
 )
