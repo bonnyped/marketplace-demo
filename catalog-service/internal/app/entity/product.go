@@ -30,7 +30,7 @@ type RequestProductCreate struct {
 }
 
 func (r RequestProductCreate) Validate() error {
-	if len(r.Name) == 0 || r.Price <= 0 || r.CategoryGUID.IsNil() {
+	if r.Name == "" || r.Price <= 0 || r.CategoryGUID.IsNil() {
 		return ErrIncorrectParameters
 	}
 
