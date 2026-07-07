@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/gofrs/uuid"
+	"github.com/gorilla/mux"
+
 	"github.com/bonnyped/catalog-service/internal/app/entity"
 	rhandler "github.com/bonnyped/catalog-service/internal/app/handler/http"
 	"github.com/bonnyped/catalog-service/internal/app/service"
 	"github.com/bonnyped/catalog-service/internal/pkg/http/httph"
-	"github.com/gofrs/uuid"
-	"github.com/gorilla/mux"
 )
 
 type handler struct {
