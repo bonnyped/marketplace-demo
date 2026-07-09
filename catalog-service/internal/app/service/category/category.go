@@ -67,8 +67,9 @@ func (s *srv) Update(ctx context.Context, guid uuid.UUID, req entity.RequestCate
 	if err != nil {
 		return entity.Category{}, err
 	}
-
-	curr[0].Name = req.Name
+	if req.Name != "" {
+		curr[0].Name = req.Name
+	}
 	curr[0].UpdatedAt = time.Now()
 
 	err = s.repoCategory.Update(ctx, curr[0])
