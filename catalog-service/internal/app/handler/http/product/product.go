@@ -40,7 +40,6 @@ func (h *handler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := entity.ResponseProductCreate{
-		ID:           product.ID,
 		GUID:         product.GUID,
 		Name:         product.Name,
 		Description:  product.Description,
@@ -79,7 +78,6 @@ func (h *handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := entity.ResponseProductUpdate{
-		ID:           product.ID,
 		GUID:         product.GUID,
 		Name:         product.Name,
 		Description:  product.Description,
@@ -127,7 +125,6 @@ func (h *handler) List(w http.ResponseWriter, r *http.Request) {
 
 	for i, product := range products {
 		items[i] = entity.ResponseProductListItem{
-			ID:           product.ID,
 			GUID:         product.GUID,
 			Name:         product.Name,
 			Description:  product.Description,

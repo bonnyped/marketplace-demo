@@ -57,7 +57,6 @@ type RequestProductList struct {
 }
 
 type ResponseProductCreate struct {
-	ID           int64     `json:"id"`
 	GUID         uuid.UUID `json:"guid"`
 	Name         string    `json:"name"`
 	Description  *string   `json:"description"`
@@ -67,7 +66,6 @@ type ResponseProductCreate struct {
 }
 
 type ResponseProductUpdate struct {
-	ID           int64     `json:"id"`
 	GUID         uuid.UUID `json:"guid"`
 	Name         string    `json:"name"`
 	Description  *string   `json:"description"`
@@ -82,7 +80,6 @@ type ResponseProductList struct {
 }
 
 type ResponseProductListItem struct {
-	ID           int64     `json:"id"`
 	GUID         uuid.UUID `json:"guid"`
 	Name         string    `json:"name"`
 	Description  *string   `json:"description"`
