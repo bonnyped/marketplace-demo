@@ -24,7 +24,7 @@ func NewService(repoProduct repository.Product, repoCategory repository.Category
 }
 
 func (s *srv) Create(ctx context.Context, req entity.RequestProductCreate) (entity.Product, error) {
-	existingProduct, err := s.repoProduct.List(ctx, &req.Name, &uuid.Nil)
+	existingProduct, err := s.repoProduct.List(ctx, &req.Name, nil)
 	if err != nil {
 		return entity.Product{}, err
 	}
