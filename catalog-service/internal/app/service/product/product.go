@@ -90,7 +90,9 @@ func (s *srv) Update(ctx context.Context, guid uuid.UUID, req entity.RequestProd
 		productToUpdate.CategoryGUID = req.CategoryGUID
 	}
 
-	productToUpdate.Name = req.Name
+	if req.Name != "" {
+		productToUpdate.Name = req.Name
+	}
 	productToUpdate.Description = req.Description
 	if req.Price != nil {
 		productToUpdate.Price = *req.Price
