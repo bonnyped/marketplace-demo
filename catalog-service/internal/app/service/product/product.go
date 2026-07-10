@@ -73,8 +73,15 @@ func (s *srv) Update(ctx context.Context, guid uuid.UUID, req entity.RequestProd
 	productToUpdate := products[0]
 
 	if req.Name != "" {
-		if err = s.scanNameDuplicate(ctx, guid, req.Name); err != nil {
+		products, err := s.repoProduct.List(ctx, &req.Name, nil)
+		if err != nil {
 			return entity.Product{}, err
+		}
+
+		for _, product := range products {
+			if product.Name == req.Name && product.GUID != guid {
+				return entity.Product{}, err
+			}
 		}
 	}
 
@@ -104,21 +111,6 @@ func (s *srv) Update(ctx context.Context, guid uuid.UUID, req entity.RequestProd
 	}
 
 	return productToUpdate, nil
-}
-
-func (s srv) scanNameDuplicate(ctx context.Context, guid uuid.UUID, newName string) error {
-	products, err := s.repoProduct.List(ctx, &newName, nil)
-	if err != nil {
-		return err
-	}
-
-	for _, product := range products {
-		if product.Name == newName && product.GUID != guid {
-			return entity.ErrAlreadyExists
-		}
-	}
-
-	return nil
 }
 
 func (s *srv) Delete(ctx context.Context, guid uuid.UUID) error {
