@@ -63,10 +63,17 @@ func (s *srv) Update(ctx context.Context, guid uuid.UUID, req entity.RequestCate
 		return entity.Category{}, entity.ErrNotFound
 	}
 
-	err = s.scanNameDuplicate(ctx, guid, req.Name)
+	categories, err := s.repoCategory.List(ctx, &req.Name)
 	if err != nil {
 		return entity.Category{}, err
 	}
+
+	for _, category := range categories {
+		if category.GUID != guid && category.Name == req.Name {
+			return entity.Category{}, entity.ErrAlreadyExists
+		}
+	}
+
 	if req.Name != "" {
 		curr[0].Name = req.Name
 	}
@@ -78,21 +85,6 @@ func (s *srv) Update(ctx context.Context, guid uuid.UUID, req entity.RequestCate
 	}
 
 	return curr[0], nil
-}
-
-func (s srv) scanNameDuplicate(ctx context.Context, guid uuid.UUID, newName string) error {
-	categories, err := s.repoCategory.List(ctx, &newName)
-	if err != nil {
-		return err
-	}
-
-	for _, category := range categories {
-		if category.GUID != guid && category.Name == newName {
-			return entity.ErrAlreadyExists
-		}
-	}
-
-	return nil
 }
 
 func (s *srv) Delete(ctx context.Context, guid uuid.UUID) error {
