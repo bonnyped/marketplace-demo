@@ -111,7 +111,7 @@ func (h *handler) List(w http.ResponseWriter, r *http.Request) {
 
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
-		httph.HandleError(w, err)
+		httph.HandleError(w, entity.ErrIncorrectParameters)
 		return
 	}
 
