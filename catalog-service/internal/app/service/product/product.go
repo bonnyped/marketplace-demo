@@ -80,7 +80,7 @@ func (s *srv) Update(ctx context.Context, guid uuid.UUID, req entity.RequestProd
 
 		for _, product := range products {
 			if product.Name == req.Name && product.GUID != guid {
-				return entity.Product{}, err
+				return entity.Product{}, entity.ErrAlreadyExists
 			}
 		}
 	}
@@ -100,7 +100,11 @@ func (s *srv) Update(ctx context.Context, guid uuid.UUID, req entity.RequestProd
 	if req.Name != "" {
 		productToUpdate.Name = req.Name
 	}
-	productToUpdate.Description = req.Description
+
+	if req.Description != nil {
+		productToUpdate.Description = req.Description
+	}
+
 	if req.Price != nil {
 		productToUpdate.Price = *req.Price
 	}

@@ -62,7 +62,7 @@ func (h *handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err = json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httph.HandleError(w, err)
+		httph.HandleError(w, entity.ErrIncorrectParameters)
 		return
 	}
 
