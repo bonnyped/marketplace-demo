@@ -23,33 +23,17 @@ type Product struct {
 }
 
 type RequestProductCreate struct {
-	Name         string    `json:"name"`
-	Description  *string   `json:"description"`
-	Price        int64     `json:"price"`
-	CategoryGUID uuid.UUID `json:"category_guid"`
-}
-
-func (r RequestProductCreate) Validate() error {
-	if r.Name == "" || r.Price <= 0 || r.CategoryGUID.IsNil() {
-		return ErrIncorrectParameters
-	}
-
-	return nil
+	Name         string    `json:"name" binding:"required,min=2,max=255"`
+	Description  *string   `json:"description" binding:"omitempty,max=1000"`
+	Price        int64     `json:"price" binding:"requiered,gt=0"`
+	CategoryGUID uuid.UUID `json:"category_guid" binding:"required,uuid"`
 }
 
 type RequestProductUpdate struct {
-	Name         string    `json:"name"`
-	Description  *string   `json:"description"`
-	Price        *int64    `json:"price"`
-	CategoryGUID uuid.UUID `json:"category_guid"`
-}
-
-func (r RequestProductUpdate) Validate() error {
-	if r.Price != nil && *r.Price <= 0 {
-		return ErrIncorrectParameters
-	}
-
-	return nil
+	Name         string    `json:"name" binding:"required,min=2,max=255"`
+	Description  *string   `json:"description" binding:"omitempty,max=1000"`
+	Price        *int64    `json:"price" binding:"omitempty,gt=0"`
+	CategoryGUID uuid.UUID `json:"category_guid" binding:"required,uuid"`
 }
 
 type RequestProductList struct {
