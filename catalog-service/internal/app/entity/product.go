@@ -25,19 +25,19 @@ type Product struct {
 type RequestProductCreate struct {
 	Name         string    `json:"name" binding:"required,min=2,max=255"`
 	Description  *string   `json:"description" binding:"omitempty,max=1000"`
-	Price        int64     `json:"price" binding:"requiered,gt=0"`
+	Price        int64     `json:"price" binding:"required,gt=0"`
 	CategoryGUID uuid.UUID `json:"category_guid" binding:"required,uuid"`
 }
 
 type RequestProductUpdate struct {
-	Name         string    `json:"name" binding:"required,min=2,max=255"`
+	Name         string    `json:"name" binding:"omitempty,min=2,max=255"`
 	Description  *string   `json:"description" binding:"omitempty,max=1000"`
 	Price        *int64    `json:"price" binding:"omitempty,gt=0"`
-	CategoryGUID uuid.UUID `json:"category_guid" binding:"required,uuid"`
+	CategoryGUID uuid.UUID `json:"category_guid" binding:"omitempty,uuid"`
 }
 
 type RequestProductList struct {
-	CategoryGUID *uuid.UUID `json:"category_guid"`
+	CategoryGUID *uuid.UUID `json:"category_guid" binding:"required,uuid"`
 }
 
 type ResponseProductCreate struct {

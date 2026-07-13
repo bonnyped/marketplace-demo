@@ -101,7 +101,7 @@ func (h *handler) List(w http.ResponseWriter, r *http.Request) {
 
 	err := binding.ScanAndValidateJSON(r, &req)
 	if err != nil {
-		httph.HandleError(w, entity.ErrIncorrectParameters)
+		httph.HandleError(w, err)
 		return
 	}
 
