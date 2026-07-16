@@ -37,7 +37,7 @@ type RequestProductUpdate struct {
 }
 
 type RequestProductList struct {
-	CategoryGUID *uuid.UUID `json:"category_guid" binding:"required,uuid"`
+	CategoryGUID *uuid.UUID `json:"category_guid" binding:"omitempty,uuid"`
 }
 
 type ResponseProductCreate struct {

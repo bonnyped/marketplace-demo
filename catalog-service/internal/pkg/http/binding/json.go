@@ -16,9 +16,14 @@ func (jsonBinding) Bind(req *http.Request, obj any) error {
 	if req == nil || req.Body == nil {
 		return &bindingError{"invalid request"}
 	}
-	if err := httph.DecodeJSON(req, &obj); err != nil {
+
+	if err := httph.DecodeJSON(req, obj); err != nil {
 		return &bindingError{"invalid request"}
 	}
 
-	return validate(obj)
+	if err := validate(obj); err != nil {
+		return &bindingError{err.Error()}
+	}
+
+	return nil
 }
