@@ -18,7 +18,7 @@ func (queryBinding) Bind(req *http.Request, obj any) error {
 	values := req.URL.Query()
 
 	if err := formDecoder.Decode(obj, values); err != nil {
-		return &bindingError{"invalid request"}
+		return &bindingError{err.Error()}
 	}
 
 	return validate(obj)
