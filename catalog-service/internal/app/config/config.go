@@ -56,9 +56,10 @@ func Load(args LoadArgs) {
 
 	level, err := zerolog.ParseLevel(Root.Monitor.LogLevel)
 	if err != nil {
-		log.Fatal().Err(err).Str("level", Root.Monitor.LogLevel).Msg("Failed to parse log level")
+		log.Warn().Str("log_level", Root.Monitor.LogLevel).Msg("Unknown log level, using debug")
+		level = zerolog.DebugLevel
 	}
 
 	log.Logger = createLogger(level, args.Output)
-	log.Info().Str("level", level.String()).Msg("Logger initialized")
+	log.Info().Str("log_level", level.String()).Msg("Logger re-initialized with config level")
 }

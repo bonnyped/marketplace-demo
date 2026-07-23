@@ -61,6 +61,6 @@ func NewHTTP(
 }
 
 func (p *httpProc) Serve() error {
-	log.Info().Str("address", p.addr).Msg("Starting HTTP server")
+	log.Info().Str("addr", p.addr).Msg("Starting HTTP server")
 	return p.server.ListenAndServe()
 }
