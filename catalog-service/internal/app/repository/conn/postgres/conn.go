@@ -4,11 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
 	"net/url"
 	"strconv"
 	"time"
 
+	"github.com/rs/zerolog/log"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
 	"github.com/uptrace/bun/driver/pgdriver"
@@ -121,8 +121,10 @@ func getMigrationNum(m migrate.Migration) (int64, error) {
 }
 
 func NewClient(ctx context.Context, cfg section.RepositoryPostgres) (*Client, error) {
-	logger := log.Default()
-	logger.Printf("postgres timeouts: read=%v write=%v", cfg.ReadTimeout, cfg.WriteTimeout)
+	log.Info().
+		Str("read_timeout", cfg.ReadTimeout.String()).
+		Str("write_timeout", cfg.WriteTimeout.String()).
+		Msg("Initializing PostgreSQL connection")
 
 	db := sql.OpenDB(pgdriver.NewConnector(
 		pgdriver.WithDSN(makeDSN(cfg)),
