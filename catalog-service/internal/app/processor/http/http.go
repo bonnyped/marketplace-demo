@@ -68,7 +68,7 @@ func (p *httpProc) StartAsync(ctx context.Context, wg *sync.WaitGroup) {
 	lc := net.ListenConfig{}
 	listener, err := lc.Listen(ctx, "tcp", p.addr)
 	if err != nil {
-		log.Fatal().Err(err).Msg("failed to start listner")
+		log.Fatal().Err(err).Msg("failed to start listener")
 	}
 	log.Info().Str("listen_addr", p.addr).Msg("Listening of TCP addr for HTTP server has been started")
 

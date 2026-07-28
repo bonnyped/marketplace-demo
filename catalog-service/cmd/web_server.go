@@ -35,14 +35,5 @@ func cmdWebServer(cCtx *cli.Context) error {
 	b.BuildHandlerHttpProduct()
 	b.BuildProcHttp()
 	b.Run()
-	// TODO:
-	// 1. BuildConfig
-	// 2. BuildRepoConnPostgres
-	// 3. BuildRepoConnMigrator
-	// 4. BuildRepoCategory, BuildRepoProduct
-	// 5. BuildServiceCategory, BuildServiceProduct
-	// 6. BuildHandlerHttpCategory, BuildHandlerHttpProduct
-	// 7. BuildProcHttp
-	// 8. b.Run()
 	return nil
 }
