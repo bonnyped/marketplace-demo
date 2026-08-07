@@ -1,22 +1,12 @@
 package config
 
 import (
-	"io"
 	"log"
 
 	"github.com/bonnyped/order-service/internal/app/config/section"
 	"github.com/joho/godotenv"
 	"github.com/kelseyhightower/envconfig"
 )
-
-type LoadArgs struct {
-	Output          io.Writer `json:"-"`
-	EnableSimpleLog bool
-}
-
-func createLogger(output io.Writer, flag int) log.Logger {
-	return *log.New(output, "order-service", flag)
-}
 
 type Config struct {
 	Repository section.Repository
@@ -26,9 +16,7 @@ type Config struct {
 
 var Root Config
 
-func Load(args LoadArgs) {
-	log := createLogger(args.Output, log.Lshortfile)
-
+func Load() {
 	log.Println("Logger initialized with Debug level")
 
 	if err := godotenv.Load(); err != nil {
