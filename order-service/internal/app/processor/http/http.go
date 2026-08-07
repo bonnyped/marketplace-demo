@@ -22,10 +22,7 @@ func NewHTTP(hHealth rhandler.Health, cfg section.ProcessorWebServer) *httpProc 
 	r.NoRoute(handleNotFound)
 	vGenericRegHealthCheck(r, hHealth)
 	for _, route := range r.Routes() {
-		log.Printf("path: %s\n", route.Path)
-		log.Printf("method: %s\n", route.Method)
-		log.Println("route registered")
-
+		log.Printf("Route registered: %s %s\n", route.Method, route.Path)
 	}
 
 	p := httpProc{addr: fmt.Sprintf(":%d", cfg.ListenPort)}
