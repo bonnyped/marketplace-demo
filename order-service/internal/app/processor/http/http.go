@@ -1,13 +1,21 @@
 package rprocessor
 
 import (
+	"context"
 	"fmt"
-	"log"
+	"net"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/bonnyped/order-service/internal/app/config/section"
 	rhandler "github.com/bonnyped/order-service/internal/app/handler/http"
+	"github.com/bonnyped/order-service/internal/app/processor"
+	"github.com/bonnyped/order-service/internal/app/util"
+	"github.com/bonnyped/order-service/internal/pkg/http/httph"
+	"github.com/bonnyped/order-service/internal/pkg/http/mzerolog"
 	"github.com/gin-gonic/gin"
+	"github.com/rs/zerolog/log"
 )
 
 type httpProc struct {
@@ -15,24 +23,64 @@ type httpProc struct {
 	addr   string
 }
 
-func NewHTTP(hHealth rhandler.Health, cfg section.ProcessorWebServer) *httpProc {
+func NewHTTP(hHealth rhandler.Health, cfg section.ProcessorWebServer) processor.Processor {
 	gin.SetMode(gin.ReleaseMode)
-	r := gin.New()
-	r.Use(gin.Recovery())
-	r.NoRoute(handleNotFound)
-	vGenericRegHealthCheck(r, hHealth)
-	for _, route := range r.Routes() {
-		log.Printf("Route registered: %s %s\n", route.Method, route.Path)
+
+	router := gin.New()
+	router.Use(adaptRequestMiddleware(httph.NewErrorMiddleware()))
+	router.Use(mzerolog.NewMiddleware(mzerolog.WithSkipper(util.IsFilteredHttpRoute)))
+	router.Use(gin.Recovery())
+
+	vGenericRegHealthCheck(router, hHealth)
+	router.NoRoute(handleNotFound)
+
+	for _, route := range router.Routes() {
+		log.Info().
+			Str("method", route.Method).
+			Str("path", route.Path).
+			Msg("Route registered")
 	}
 
 	p := httpProc{addr: fmt.Sprintf(":%d", cfg.ListenPort)}
-	p.server.Addr = p.addr
-	p.server.Handler = r
+	p.server.Handler = router
 
 	return &p
 }
 
-func (p *httpProc) Serve() error {
-	log.Printf("Starting HTTP server on %s", p.addr)
-	return p.server.ListenAndServe()
+func (p *httpProc) StartAsync(ctx context.Context, wg *sync.WaitGroup) {
+	lc := net.ListenConfig{}
+	listener, err := lc.Listen(ctx, "tcp", p.addr)
+	if err != nil {
+		log.Fatal().
+			Err(err).
+			Msg("failed to start listener")
+	}
+	log.Info().
+		Str("listen_addr", p.addr).
+		Msg("Listening of TCP addr for HTTP server has been started")
+
+	go p.serve(listener)
+
+	processor.WatchForShutdown(ctx, wg, processor.CloserFunc(listener.Close))
+
+	processor.WatchForShutdown(ctx, wg,
+		processor.NewCloserContextFunc(func(ctx context.Context) error {
+			return p.server.Shutdown(ctx)
+		}, context.Background(), time.Second*5))
+}
+
+func (p *httpProc) serve(l net.Listener) {
+	_ = p.server.Serve(l)
+}
+
+func adaptRequestMiddleware(m httph.Middleware) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		bridge := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			c.Request = r
+			c.Next()
+		})
+
+		wrapped := m(bridge)
+		wrapped.ServeHTTP(c.Writer, c.Request)
+	}
 }

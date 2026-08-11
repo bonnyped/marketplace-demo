@@ -27,7 +27,7 @@ func NewClient(ctx context.Context, cfg section.RepositoryPostgres) (*Client, er
 
 	db, err := gorm.Open(postgres.Open(makeDSN(cfg)), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
-		return nil, fmt.Errorf("open connection: %w", err)
+		return nil, fmt.Errorf("gorm.Open: %w", err)
 	}
 
 	sqlDB, err := db.DB()
@@ -73,6 +73,39 @@ func (c *Client) Close() error {
 
 	if err = sqlDB.Close(); err != nil {
 		return fmt.Errorf("close sqlDB: %w", err)
+	}
+
+	return nil
+}
+
+// TODO: Реализуйте GetDB(ctx context.Context) *gorm.DB.
+// Если в контексте есть активная транзакция — возвращает её.
+// Иначе — возвращает c.db (сырое подключение).
+func (c *Client) GetDB(ctx context.Context) *gorm.DB {
+	v := getTxFromCtx(ctx)
+
+	if v != nil {
+		return v
+	}
+
+	return c.db
+}
+
+// TODO: Реализуйте InsideTx(ctx context.Context, fn func(ctx context.Context) error) error.
+//  1. Если в контексте уже есть транзакция (reentrancy) — вызвать fn(ctx) напрямую.
+//  2. Иначе — обернуть fn в c.db.WithContext(ctx).Transaction().
+//     GORM автоматически выполнит BEGIN/COMMIT/ROLLBACK.
+//     Передайте в fn новый контекст с транзакцией через ctxWithTx.
+func (c *Client) InsideTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	if getTxFromCtx(ctx) != nil {
+		return fn(ctx)
+	}
+
+	err := c.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return fn(ctxWithTx(ctx, tx))
+	})
+	if err != nil {
+		return err
 	}
 
 	return nil
