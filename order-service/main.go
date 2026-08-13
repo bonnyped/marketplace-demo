@@ -1,36 +1,30 @@
 package main
 
 import (
-	"context"
-	"log"
+	"fmt"
+	"os"
 
-	"github.com/bonnyped/order-service/internal/app/config"
-	rhealth "github.com/bonnyped/order-service/internal/app/handler/http/health"
-	rprocessor "github.com/bonnyped/order-service/internal/app/processor/http"
-	rcpostgres "github.com/bonnyped/order-service/internal/app/repository/conn/postgres"
+	"github.com/bonnyped/order-service/cmd"
+	"github.com/urfave/cli/v2"
 )
 
 func main() {
-	config.Load()
-	ctx := context.Background()
-
-	cfg := config.Root
-
-	pgClient, err := rcpostgres.NewClient(ctx, cfg.Repository.Postgres)
-	if err != nil {
-		log.Fatalf("open connection: %s", err)
+	app := &cli.App{
+		Name:    "order-service",
+		Version: "1.0.0",
+		Usage:   "Order management service",
+		Commands: []*cli.Command{
+			cmd.WebServer(),
+		},
+		Flags: []cli.Flag{
+			&cli.BoolFlag{
+				Name:  "no-json",
+				Usage: "Human-readable log format",
+			},
+		},
 	}
-	log.Printf("Connected to database: order_db\n")
-	defer func() {
-		_ = pgClient.Close()
-	}()
-	hh := rhealth.NewHandler()
 
-	p := rprocessor.NewHTTP(hh, cfg.Processor.WebServer)
-
-	if err = p.Serve(); err != nil {
-		_ = pgClient.Close()
-		//nolint:gocritic // По заданию при ошибке инициализации требуется завершить приложение через log.Fatalf.
-		log.Fatalf("start http-processor: %s\n", err)
+	if err := app.Run(os.Args); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 	}
 }
