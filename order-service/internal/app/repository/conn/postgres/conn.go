@@ -3,11 +3,11 @@ package rcpostgres
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/url"
 	"time"
 
 	"github.com/bonnyped/order-service/internal/app/config/section"
+	"github.com/rs/zerolog/log"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -23,11 +23,11 @@ func (c *Client) DB() *gorm.DB {
 }
 
 func NewClient(ctx context.Context, cfg section.RepositoryPostgres) (*Client, error) {
-	log.Println("Initializing PostgreSQL connection")
+	log.Info().Msg("Initializing PostgreSQL connection")
 
 	db, err := gorm.Open(postgres.Open(makeDSN(cfg)), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
-		return nil, fmt.Errorf("gorm.Opengit : %w", err)
+		return nil, fmt.Errorf("gorm.Open: %w", err)
 	}
 
 	sqlDB, err := db.DB()
