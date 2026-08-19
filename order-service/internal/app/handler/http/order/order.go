@@ -156,9 +156,13 @@ func (h *handler) List(c *gin.Context) {
 
 	for idx, order := range orders {
 		resp.Data[idx] = entity.ResponseOrderListItem{
-			Status:    order.Status,
-			UserGUID:  order.UserGUID,
-			OrderGUID: order.GUID,
+			TotalPrice: order.TotalPrice,
+			Currency:   order.Currency,
+			Status:     order.Status,
+			UserGUID:   order.UserGUID,
+			OrderGUID:  order.GUID,
+			UpdatedAt:  order.UpdatedAt,
+			CreatedAt:  order.CreatedAt,
 		}
 	}
 

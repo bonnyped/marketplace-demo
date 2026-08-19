@@ -99,7 +99,11 @@ type ResponseOrderList struct {
 }
 
 type ResponseOrderListItem struct {
-	Status    string     `json:"status"`
-	UserGUID  *uuid.UUID `json:"user_guid"`
-	OrderGUID uuid.UUID  `json:"guid"`
+	TotalPrice int64      `json:"total_price"`
+	Currency   string     `json:"currency"`
+	Status     string     `json:"status"`
+	UserGUID   *uuid.UUID `json:"user_guid"`
+	OrderGUID  uuid.UUID  `json:"guid"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+	CreatedAt  time.Time  `json:"created_at"`
 }
