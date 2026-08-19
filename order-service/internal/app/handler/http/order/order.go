@@ -69,6 +69,8 @@ func (h *handler) GetByGUID(c *gin.Context) {
 	items := convertOrderItems(order.Items)
 
 	resp = entity.ResponseOrderGet{
+		GUID:       order.GUID,
+		UserGUID:   order.UserGUID,
 		Currency:   order.Currency,
 		TotalPrice: order.TotalPrice,
 		Status:     order.Status,
@@ -168,7 +170,7 @@ func convertOrderItems(orderItems []entity.OrderItem) []entity.ResponseOrderItem
 
 	for idx, orderItem := range orderItems {
 		items[idx] = entity.ResponseOrderItem{
-			GUID:        orderItem.Guid,
+			GUID:        orderItem.GUID,
 			ProductGUID: orderItem.ProductGUID,
 			Quantity:    orderItem.Quantity,
 			UnitPrice:   orderItem.UnitPrice,

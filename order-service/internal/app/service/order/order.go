@@ -32,7 +32,7 @@ func (s *srv) Create(ctx context.Context, req entity.RequestOrderCreate) (entity
 	for idx, item := range req.Items {
 		totalPrice += item.UnitPrice * int64(item.Quantity)
 		orderItems[idx] = entity.OrderItem{
-			Guid:        uuid.Must(uuid.NewV4()),
+			GUID:        uuid.Must(uuid.NewV4()),
 			OrderGUID:   orderGUID,
 			ProductGUID: item.ProductGUID,
 			Quantity:    item.Quantity,

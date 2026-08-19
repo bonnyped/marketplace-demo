@@ -12,7 +12,7 @@ const (
 )
 
 type Order struct {
-	Id         int64      `gorm:"column:id;type:bigserial;autoIncrement;unique;not null"`
+	ID         int64      `gorm:"column:id;type:bigserial;autoIncrement;unique;not null"`
 	GUID       uuid.UUID  `gorm:"column:guid;type:uuid;primaryKey;not null"`
 	UserGUID   *uuid.UUID `gorm:"column:user_guid;type:uuid"`
 	TotalPrice int64      `gorm:"column:total_price;type:bigint;not null"`
@@ -27,8 +27,8 @@ type Order struct {
 func (Order) TableName() string { return tableNameOrder }
 
 type OrderItem struct {
-	Id          int64     `gorm:"column:id;type:bigserial;autoIncrement;unique;not null"`
-	Guid        uuid.UUID `gorm:"column:guid;type:uuid;primaryKey;not null"`
+	ID          int64     `gorm:"column:id;type:bigserial;autoIncrement;unique;not null"`
+	GUID        uuid.UUID `gorm:"column:guid;type:uuid;primaryKey;not null"`
 	OrderGUID   uuid.UUID `gorm:"column:order_guid;type:uuid;not null"`
 	ProductGUID uuid.UUID `gorm:"column:product_guid;type:uuid;not null"`
 	Quantity    int       `gorm:"column:quantity;type:integer;not null"`
@@ -71,11 +71,13 @@ type ResponseOrderCreate struct {
 }
 
 type ResponseOrderGet struct {
-	Currency   string    `json:"currency"`
-	TotalPrice int64     `json:"total_price"`
-	Status     string    `json:"status"`
-	UpdatedAt  time.Time `json:"updated_at"`
-	CreatedAt  time.Time `json:"created_at"`
+	GUID       uuid.UUID  `json:"guid"`
+	UserGUID   *uuid.UUID `json:"user_guid"`
+	Currency   string     `json:"currency"`
+	TotalPrice int64      `json:"total_price"`
+	Status     string     `json:"status"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+	CreatedAt  time.Time  `json:"created_at"`
 
 	Items []ResponseOrderItem `json:"items"`
 }
