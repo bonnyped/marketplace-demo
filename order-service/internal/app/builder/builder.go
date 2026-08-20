@@ -12,9 +12,14 @@ import (
 	"github.com/bonnyped/order-service/internal/app/config"
 	rhandler "github.com/bonnyped/order-service/internal/app/handler/http"
 	rhealth "github.com/bonnyped/order-service/internal/app/handler/http/health"
+	horder "github.com/bonnyped/order-service/internal/app/handler/http/order"
 	"github.com/bonnyped/order-service/internal/app/processor"
 	rprocessor "github.com/bonnyped/order-service/internal/app/processor/http"
+	"github.com/bonnyped/order-service/internal/app/repository"
 	rcpostgres "github.com/bonnyped/order-service/internal/app/repository/conn/postgres"
+	porder "github.com/bonnyped/order-service/internal/app/repository/order"
+	"github.com/bonnyped/order-service/internal/app/service"
+	sorder "github.com/bonnyped/order-service/internal/app/service/order"
 	"github.com/rs/zerolog/log"
 	"github.com/urfave/cli/v2"
 )
@@ -30,7 +35,12 @@ type Builder struct {
 
 	connPostgres *rcpostgres.Client
 
+	orderRepo repository.Order
+
+	orderService service.Order
+
 	healthHandler rhandler.Health
+	orderHandler  rhandler.Order
 
 	processors []processor.Processor
 }
@@ -99,9 +109,39 @@ func (b *Builder) BuildRepoConnPostgres() {
 func (b *Builder) BuildProcHttp() {
 	b.exec(func(b *Builder) {
 		b.processors = append(b.processors,
-			rprocessor.NewHTTP(b.healthHandler,
+			rprocessor.NewHTTP(b.healthHandler, b.orderHandler,
 				b.cfg.Processor.WebServer))
-	}, b.healthHandler)
+	}, b.healthHandler, b.orderHandler)
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///// REPOSITORIES /////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+
+func (b *Builder) BuildRepoOrder() {
+	b.exec(func(b *Builder) {
+		b.orderRepo = porder.NewRepo(b.connPostgres)
+	}, b.connPostgres)
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///// SERVICES /////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+
+func (b *Builder) BuildServiceOrder() {
+	b.exec(func(b *Builder) {
+		b.orderService = sorder.NewService(b.orderRepo)
+	}, b.orderRepo)
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///// HANDLERS /////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+
+func (b *Builder) BuildHandlerOrder() {
+	b.exec(func(b *Builder) {
+		b.orderHandler = horder.NewHandler(b.orderService)
+	}, b.orderService)
 }
 
 // //////////////////////////////////////////////////////////////////////////////
