@@ -31,12 +31,13 @@ func HandleError(w http.ResponseWriter, r *http.Request, err error) {
 	ErrorApply(r, err)
 
 	var hc httpCoder
+
 	if errors.As(err, &hc) {
-		status := hc.HTTPStatus()
-		ErrorApplyStatusCode(r, status)
-		sendError(w, status, hc)
+		ErrorApplyStatusCode(r, hc.HTTPStatus())
+		sendError(w, hc.HTTPStatus(), err)
 		return
 	}
+
 	ErrorApplyStatusCode(r, http.StatusInternalServerError)
 	sendError(w, http.StatusInternalServerError, err)
 }
