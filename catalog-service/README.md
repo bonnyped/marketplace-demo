@@ -40,7 +40,7 @@ rm -rf .git
 git init
 git add .
 git commit -m "Initial commit"
-git remote add origin git@github.com:your-username/your-project-name.git
+git remote add origin git@github.com:bonnyped/your-project-name.git
 git push -u origin main
 ```
 
