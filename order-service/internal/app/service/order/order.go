@@ -5,38 +5,71 @@ import (
 	"fmt"
 	"time"
 
+	ccatalog "github.com/bonnyped/order-service/internal/app/client/catalog"
 	"github.com/bonnyped/order-service/internal/app/entity"
 	"github.com/bonnyped/order-service/internal/app/repository"
 	"github.com/bonnyped/order-service/internal/app/service"
+	catalogv1 "github.com/bonnyped/order-service/internal/pkg/grpc/gen/catalog/v1"
 	"github.com/gofrs/uuid"
 )
 
 type srv struct {
-	repoOrder repository.Order
+	repoOrder   repository.Order
+	catalogGrpc ccatalog.Client
 }
 
-func NewService(repoOrder repository.Order) service.Order {
-	return &srv{repoOrder: repoOrder}
+func NewService(repoOrder repository.Order, catalogGrpc ccatalog.Client) service.Order {
+	return &srv{
+		repoOrder:   repoOrder,
+		catalogGrpc: catalogGrpc,
+	}
 }
 
 func (s *srv) Create(ctx context.Context, req entity.RequestOrderCreate) (entity.Order, error) {
-	var (
-		totalPrice int64
-		err        error
-	)
-	orderItems := make([]entity.OrderItem, len(req.Items))
-	orderGUID := uuid.Must(uuid.NewV4())
+	var err error
 
+	guids := make([]string, len(req.Items))
+
+	for idx, item := range req.Items {
+		guids[idx] = item.ProductGUID.String()
+	}
+
+	productsResp, err := s.catalogGrpc.GetProducts(ctx, &catalogv1.GetProductsRequest{
+		Guids: guids,
+	})
+	if err != nil {
+		return entity.Order{}, err
+	}
+	if len(productsResp.MissingGuids) > 0 {
+		return entity.Order{}, entity.ErrIncorrectParameters
+	}
+
+	prices := make(map[string]int64)
+	for _, product := range productsResp.Products {
+		prices[product.Guid] = product.GetPrice()
+	}
+
+	for _, item := range req.Items {
+		if _, found := prices[item.ProductGUID.String()]; !found {
+			return entity.Order{}, entity.ErrIncorrectParameters
+		}
+	}
+
+	var totalPrice int64
+	orderGUID := uuid.Must(uuid.NewV4())
+	items := make([]entity.OrderItem, len(req.Items))
 	now := time.Now()
 
 	for idx, item := range req.Items {
-		totalPrice += item.UnitPrice * int64(item.Quantity)
-		orderItems[idx] = entity.OrderItem{
+		catalogPrice := prices[item.ProductGUID.String()]
+		totalPrice += int64(item.Quantity) * catalogPrice
+
+		items[idx] = entity.OrderItem{
 			GUID:        uuid.Must(uuid.NewV4()),
 			OrderGUID:   orderGUID,
 			ProductGUID: item.ProductGUID,
 			Quantity:    item.Quantity,
-			UnitPrice:   item.UnitPrice,
+			UnitPrice:   catalogPrice,
 			CreatedAt:   now,
 			UpdatedAt:   now,
 		}
@@ -50,7 +83,7 @@ func (s *srv) Create(ctx context.Context, req entity.RequestOrderCreate) (entity
 		Status:     "pending",
 		CreatedAt:  now,
 		UpdatedAt:  now,
-		Items:      orderItems,
+		Items:      items,
 	}
 
 	if err = s.repoOrder.Create(ctx, order); err != nil {

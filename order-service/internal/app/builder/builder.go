@@ -9,6 +9,8 @@ import (
 	"sync"
 	"syscall"
 
+	ccatalog "github.com/bonnyped/order-service/internal/app/client/catalog"
+	cgrpc "github.com/bonnyped/order-service/internal/app/client/catalog/grpc"
 	"github.com/bonnyped/order-service/internal/app/config"
 	rhandler "github.com/bonnyped/order-service/internal/app/handler/http"
 	rhealth "github.com/bonnyped/order-service/internal/app/handler/http/health"
@@ -22,6 +24,7 @@ import (
 	sorder "github.com/bonnyped/order-service/internal/app/service/order"
 	"github.com/rs/zerolog/log"
 	"github.com/urfave/cli/v2"
+	"google.golang.org/grpc"
 )
 
 type Builder struct {
@@ -39,8 +42,10 @@ type Builder struct {
 
 	orderService service.Order
 
-	healthHandler rhandler.Health
-	orderHandler  rhandler.Order
+	healthHandler   rhandler.Health
+	orderHandler    rhandler.Order
+	catalogV1Client ccatalog.Client
+	catalogGrpcConn *grpc.ClientConn
 
 	processors []processor.Processor
 }
@@ -130,8 +135,8 @@ func (b *Builder) BuildRepoOrder() {
 
 func (b *Builder) BuildServiceOrder() {
 	b.exec(func(b *Builder) {
-		b.orderService = sorder.NewService(b.orderRepo)
-	}, b.orderRepo)
+		b.orderService = sorder.NewService(b.orderRepo, b.catalogV1Client)
+	}, b.orderRepo, b.catalogV1Client)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -142,6 +147,27 @@ func (b *Builder) BuildHandlerOrder() {
 	b.exec(func(b *Builder) {
 		b.orderHandler = horder.NewHandler(b.orderService)
 	}, b.orderService)
+}
+
+func (b *Builder) BuildClientGrpcCatalogV1() {
+	b.exec(func(b *Builder) {
+		c, conn, err := cgrpc.NewClient(b.cfg.Client.Catalog.GrpcAddress)
+		if err != nil {
+			b.err = err
+			return
+		}
+
+		err = c.Ping(b.ctx)
+		if err != nil {
+			_ = conn.Close()
+			b.err = err
+			return
+		}
+
+		b.catalogV1Client = c
+		b.catalogGrpcConn = conn
+		processor.WatchForShutdown(b.ctx, &b.wg, processor.CloserFunc(conn.Close))
+	})
 }
 
 // //////////////////////////////////////////////////////////////////////////////
