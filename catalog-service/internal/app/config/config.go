@@ -10,6 +10,8 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/bonnyped/catalog-service/internal/app/config/section"
+	"github.com/bonnyped/catalog-service/internal/app/constant"
+	msentry "github.com/bonnyped/catalog-service/internal/app/monitor/sentry"
 )
 
 type LoadArgs struct {
@@ -60,6 +62,17 @@ func Load(args LoadArgs) {
 		level = zerolog.DebugLevel
 	}
 
-	log.Logger = createLogger(level, args.Output)
+	w, ok := msentry.Init(Root.Monitor.Sentry, msentry.Options{
+		ServiceName: constant.AppName,
+		Environment: Root.Monitor.Environment,
+		Release:     constant.Version,
+	})
+	output := args.Output
+
+	if ok {
+		output = zerolog.MultiLevelWriter(args.Output, w)
+	}
+
+	log.Logger = createLogger(level, output)
 	log.Info().Str("log_level", level.String()).Msg("Logger re-initialized with config level")
 }
