@@ -12,6 +12,7 @@ import (
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
 	"github.com/uptrace/bun/driver/pgdriver"
+	"github.com/uptrace/bun/extra/bunotel"
 	"github.com/uptrace/bun/migrate"
 
 	"github.com/bonnyped/catalog-service/internal/app/config/section"
@@ -29,7 +30,7 @@ type (
 	_bunDB = bun.IDB
 )
 
-func (c *Client) GetRawBunDB() *bun.DB {
+func (c *Client) GetrawBunDB() *bun.DB {
 	return c.rawBunDB
 }
 
@@ -126,15 +127,19 @@ func NewClient(ctx context.Context, cfg section.RepositoryPostgres) (*Client, er
 		Str("write_timeout", cfg.WriteTimeout.String()).
 		Msg("Initializing PostgreSQL connection")
 
-	db := sql.OpenDB(pgdriver.NewConnector(
+	sqlDB := sql.OpenDB(pgdriver.NewConnector(
 		pgdriver.WithDSN(makeDSN(cfg)),
 		pgdriver.WithReadTimeout(cfg.ReadTimeout),
 		pgdriver.WithWriteTimeout(cfg.WriteTimeout),
 	))
-	db.SetMaxOpenConns(10)
-	db.SetMaxIdleConns(10)
+	sqlDB.SetMaxOpenConns(10)
+	sqlDB.SetMaxIdleConns(10)
 
-	bunDB := bun.NewDB(db, pgdialect.New(), bun.WithDiscardUnknownColumns())
+	bunDB := bun.NewDB(sqlDB, pgdialect.New(), bun.WithDiscardUnknownColumns())
+	bunDB.AddQueryHook(bunotel.NewQueryHook(
+		bunotel.WithDBName(cfg.Name),
+		bunotel.WithFormattedQueries(true),
+	))
 
 	ctxT, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
@@ -145,11 +150,11 @@ func NewClient(ctx context.Context, cfg section.RepositoryPostgres) (*Client, er
 		return nil, fmt.Errorf("ping postgres: %w", err)
 	}
 
-	return &(Client{
-		_bunDB:   newTxInjector(bunDB),
+	return &Client{
+		_bunDB:   newTxInjector(bunDB, sqlDB),
 		rawBunDB: bunDB,
 		cfg:      cfg,
-	}), nil
+	}, nil
 }
 
 func makeDSN(cfg section.RepositoryPostgres) string {
