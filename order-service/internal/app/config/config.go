@@ -7,6 +7,7 @@ import (
 	"github.com/bonnyped/order-service/internal/app/config/section"
 	"github.com/bonnyped/order-service/internal/app/constant"
 	msentry "github.com/bonnyped/order-service/internal/app/monitor/sentry"
+	mtracelog "github.com/bonnyped/order-service/internal/app/monitor/tracelog"
 	"github.com/joho/godotenv"
 	"github.com/kelseyhightower/envconfig"
 	"github.com/rs/zerolog"
@@ -21,6 +22,7 @@ type LoadArgs struct {
 func createLogger(level zerolog.Level, output io.Writer) zerolog.Logger {
 	return zerolog.New(output).
 		Level(level).
+		Hook(mtracelog.Hook{}).
 		With().
 		Timestamp().
 		Logger()

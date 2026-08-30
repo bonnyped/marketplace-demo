@@ -8,6 +8,7 @@ import (
 
 	"github.com/bonnyped/order-service/internal/app/config/section"
 	"github.com/rs/zerolog/log"
+	"github.com/uptrace/opentelemetry-go-extra/otelgorm"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -23,11 +24,17 @@ func (c *Client) DB() *gorm.DB {
 }
 
 func NewClient(ctx context.Context, cfg section.RepositoryPostgres) (*Client, error) {
+	var err error
+
 	log.Info().Msg("Initializing PostgreSQL connection")
 
 	db, err := gorm.Open(postgres.Open(makeDSN(cfg)), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		return nil, fmt.Errorf("gorm.Open: %w", err)
+	}
+
+	if err = db.Use(otelgorm.NewPlugin(otelgorm.WithDBName(cfg.Name))); err != nil {
+		return nil, fmt.Errorf("otelgorm plugin: %w", err)
 	}
 
 	sqlDB, err := db.DB()
