@@ -48,6 +48,7 @@ func NewHTTP(otelServiceName string,
 
 	router.NoRoute(handleNotFound)
 	vGenericRegHealthCheck(router, hHealth)
+	vGenericRegPprof(router)
 
 	v1 := router.Group("/v1")
 	v1RegOrderHandler(v1, hOrder)
