@@ -16,6 +16,7 @@ import (
 	"github.com/bonnyped/order-service/internal/pkg/http/mzerolog"
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog/log"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 )
 
 type httpProc struct {
@@ -23,10 +24,24 @@ type httpProc struct {
 	addr   string
 }
 
-func NewHTTP(hHealth rhandler.Health, hOrder rhandler.Order, cfg section.ProcessorWebServer) processor.Processor {
+func NewHTTP(otelServiceName string,
+	hHealth rhandler.Health,
+	hOrder rhandler.Order,
+	cfg section.ProcessorWebServer,
+) processor.Processor {
 	gin.SetMode(gin.ReleaseMode)
 
 	router := gin.New()
+
+	if otelServiceName != "" {
+		router.Use(otelgin.Middleware(
+			otelServiceName,
+			otelgin.WithFilter(func(r *http.Request) bool {
+				return !util.IsFilteredHttpRoute(r)
+			}),
+		))
+	}
+
 	router.Use(adaptRequestMiddleware(httph.NewErrorMiddleware()))
 	router.Use(mzerolog.NewMiddleware(mzerolog.WithSkipper(util.IsFilteredHttpRoute)))
 	router.Use(gin.Recovery())
