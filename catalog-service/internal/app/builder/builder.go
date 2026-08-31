@@ -3,6 +3,7 @@ package builder
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"os/signal"
 	"reflect"
@@ -11,8 +12,10 @@ import (
 
 	"github.com/rs/zerolog/log"
 	"github.com/urfave/cli/v2"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/gorilla/mux/otelmux"
 
 	"github.com/bonnyped/catalog-service/internal/app/config"
+	"github.com/bonnyped/catalog-service/internal/app/constant"
 	ghcatalogv1 "github.com/bonnyped/catalog-service/internal/app/handler/grpc/catalog/v1"
 	rhandler "github.com/bonnyped/catalog-service/internal/app/handler/http"
 	hcategory "github.com/bonnyped/catalog-service/internal/app/handler/http/category"
@@ -22,6 +25,7 @@ import (
 	pgateway "github.com/bonnyped/catalog-service/internal/app/processor/gateway"
 	pgrpc "github.com/bonnyped/catalog-service/internal/app/processor/grpc"
 	rprocessor "github.com/bonnyped/catalog-service/internal/app/processor/http"
+	mmonitor "github.com/bonnyped/catalog-service/internal/app/processor/monitor"
 	pprocessor "github.com/bonnyped/catalog-service/internal/app/processor/other"
 	"github.com/bonnyped/catalog-service/internal/app/repository"
 	pcategory "github.com/bonnyped/catalog-service/internal/app/repository/category"
@@ -30,7 +34,9 @@ import (
 	"github.com/bonnyped/catalog-service/internal/app/service"
 	scategory "github.com/bonnyped/catalog-service/internal/app/service/category"
 	sproduct "github.com/bonnyped/catalog-service/internal/app/service/product"
+	"github.com/bonnyped/catalog-service/internal/app/util"
 	catalogv1 "github.com/bonnyped/catalog-service/internal/pkg/grpc/gen/catalog/v1"
+	"github.com/bonnyped/catalog-service/internal/pkg/http/httph"
 )
 
 type Builder struct {
@@ -55,7 +61,8 @@ type Builder struct {
 	productHandler   rhandler.Product
 	catalogV1Handler catalogv1.CatalogServiceServer
 
-	processors []processor.Processor
+	processors  []processor.Processor
+	middlewares []httph.Middleware
 }
 
 func NewBuilder(cCtx *cli.Context) *Builder {
@@ -191,7 +198,8 @@ func (b *Builder) BuildProcHttp() {
 			rprocessor.NewHTTP(b.healthHandler,
 				b.categoryHandler,
 				b.productHandler,
-				b.cfg.Processor.WebServer))
+				b.cfg.Processor.WebServer,
+				b.middlewares))
 	}, b.healthHandler)
 }
 
@@ -207,6 +215,27 @@ func (b *Builder) BuildProcGateway() {
 	b.exec(func(b *Builder) {
 		b.processors = append(b.processors, pgateway.NewGateway(b.cfg.Processor.Gateway,
 			b.cfg.Processor.Grpc))
+	})
+}
+
+func (b *Builder) BuildMonitorOpenTelemetry() {
+	cfg := b.cfg.Monitor.OpenTelemetry
+	if !cfg.Enabled {
+		log.Warn().Msg("OpenTelemetry is disabled by config")
+		return
+	}
+
+	b.exec(func(b *Builder) {
+		proc, err := mmonitor.NewOpenTelemetryController(b.ctx, b.cfg.Monitor.Environment, cfg)
+		if err != nil {
+			b.err = fmt.Errorf("init OpenTelemetry: %w", err)
+			return
+		}
+		b.processors = append(b.processors, proc)
+		b.middlewares = append(b.middlewares, otelmux.Middleware(
+			constant.AppName,
+			otelmux.WithFilter(func(r *http.Request) bool { return !util.IsFilteredHttpRoute(r) }),
+		))
 	})
 }
 

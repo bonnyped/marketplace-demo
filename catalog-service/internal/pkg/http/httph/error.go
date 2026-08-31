@@ -3,6 +3,8 @@ package httph
 import (
 	"context"
 	"net/http"
+
+	"go.opentelemetry.io/otel/trace"
 )
 
 type Middleware = func(http.Handler) http.Handler
@@ -30,6 +32,10 @@ func errorApply(ctx context.Context, err error) {
 	v, ok := ctx.Value(contextKeyError{}).(*contextValueError)
 	if ok && v != nil {
 		v.err = err
+	}
+
+	if err != nil {
+		trace.SpanFromContext(ctx).RecordError(err)
 	}
 }
 
