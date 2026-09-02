@@ -36,13 +36,14 @@ func (h *handler) Create(c *gin.Context) {
 	items := convertOrderItems(order.Items)
 
 	resp := entity.ResponseOrderCreate{
-		GUID:       order.GUID,
-		UserGUID:   order.UserGUID,
-		TotalPrice: order.TotalPrice,
-		Currency:   order.Currency,
-		Status:     order.Status,
-		CreatedAt:  order.CreatedAt,
-		Items:      items,
+		GUID:          order.GUID,
+		UserGUID:      order.UserGUID,
+		TotalPrice:    order.TotalPrice,
+		DeliveryPrice: order.DeliveryPrice,
+		Currency:      order.Currency,
+		Status:        order.Status,
+		CreatedAt:     order.CreatedAt,
+		Items:         items,
 	}
 
 	httph.SendJSON(c.Writer, http.StatusCreated, resp)
@@ -69,14 +70,15 @@ func (h *handler) GetByGUID(c *gin.Context) {
 	items := convertOrderItems(order.Items)
 
 	resp = entity.ResponseOrderGet{
-		GUID:       order.GUID,
-		UserGUID:   order.UserGUID,
-		Currency:   order.Currency,
-		TotalPrice: order.TotalPrice,
-		Status:     order.Status,
-		UpdatedAt:  order.UpdatedAt,
-		CreatedAt:  order.CreatedAt,
-		Items:      items,
+		GUID:          order.GUID,
+		UserGUID:      order.UserGUID,
+		Currency:      order.Currency,
+		TotalPrice:    order.TotalPrice,
+		DeliveryPrice: order.DeliveryPrice,
+		Status:        order.Status,
+		UpdatedAt:     order.UpdatedAt,
+		CreatedAt:     order.CreatedAt,
+		Items:         items,
 	}
 
 	httph.SendJSON(c.Writer, http.StatusOK, resp)
@@ -107,8 +109,9 @@ func (h *handler) Update(c *gin.Context) {
 	}
 
 	resp = entity.ResponseOrderUpdate{
-		Status:    order.Status,
-		UpdatedAt: order.UpdatedAt,
+		DeliveryPrice: order.DeliveryPrice,
+		Status:        order.Status,
+		UpdatedAt:     order.UpdatedAt,
 	}
 
 	httph.SendJSON(c.Writer, http.StatusOK, resp)

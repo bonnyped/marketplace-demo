@@ -13,6 +13,7 @@ import (
 	cgrpc "github.com/bonnyped/order-service/internal/app/client/catalog/grpc"
 	"github.com/bonnyped/order-service/internal/app/config"
 	"github.com/bonnyped/order-service/internal/app/constant"
+	"github.com/bonnyped/order-service/internal/app/entity"
 	rhandler "github.com/bonnyped/order-service/internal/app/handler/http"
 	rhealth "github.com/bonnyped/order-service/internal/app/handler/http/health"
 	horder "github.com/bonnyped/order-service/internal/app/handler/http/order"
@@ -24,6 +25,8 @@ import (
 	porder "github.com/bonnyped/order-service/internal/app/repository/order"
 	"github.com/bonnyped/order-service/internal/app/service"
 	sorder "github.com/bonnyped/order-service/internal/app/service/order"
+	"github.com/bonnyped/order-service/internal/pkg/broker"
+	"github.com/bonnyped/order-service/internal/pkg/broker/codec"
 	"github.com/rs/zerolog/log"
 	"github.com/urfave/cli/v2"
 	"google.golang.org/grpc"
@@ -48,6 +51,8 @@ type Builder struct {
 	orderHandler    rhandler.Order
 	catalogV1Client ccatalog.Client
 	catalogGrpcConn *grpc.ClientConn
+	kafkaClient     *broker.KafkaClient
+	busOrderCreated broker.Bus[entity.EventOrderCreated]
 
 	processors      []processor.Processor
 	otelServiceName string
@@ -138,8 +143,12 @@ func (b *Builder) BuildRepoOrder() {
 
 func (b *Builder) BuildServiceOrder() {
 	b.exec(func(b *Builder) {
-		b.orderService = sorder.NewService(b.orderRepo, b.catalogV1Client)
-	}, b.orderRepo, b.catalogV1Client)
+		b.orderService = sorder.NewService(
+			b.orderRepo,
+			b.catalogV1Client,
+			b.busOrderCreated,
+		)
+	}, b.orderRepo, b.catalogV1Client, b.busOrderCreated)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -188,6 +197,59 @@ func (b *Builder) BuildMonitorOpenTelemetry() {
 		}
 		b.processors = append(b.processors, proc)
 		b.otelServiceName = constant.AppName
+	})
+}
+
+// //////////////////////////////////////////////////////////////////////////////
+// /// BROKER ///////////////////////////////////////////////////////////////////
+// //////////////////////////////////////////////////////////////////////////////
+
+func (b *Builder) BuildBrokerKafka() {
+	b.exec(func(b *Builder) {
+		var err error
+		cfg := b.cfg.Broker.Kafka
+
+		// TODO: создайте общий Kafka-клиент через broker.NewKafkaClient
+		kafkaClient, err := broker.NewKafkaClient(broker.KafkaConfig{
+			Addresses:     cfg.Addresses,
+			ConsumerGroup: cfg.ConsumerGroup,
+			ClientID:      cfg.ClientID,
+		})
+		if err != nil {
+			b.err = fmt.Errorf("fail to create kafka client: %w", err)
+
+			return
+		}
+
+		b.kafkaClient = kafkaClient
+
+		codecJSON := codec.NewCodecJson[entity.EventOrderCreated]()
+		topic := cfg.ModelOrder.Created.Topic
+		group := broker.Coalesce(
+			cfg.ModelOrder.Created.ConsumerGroup,
+			b.kafkaClient.DefaultConsumerGroup())
+
+		bus, err := broker.NewBus(
+			b.kafkaClient,
+			codecJSON,
+			topic,
+			group,
+		)
+		if err != nil {
+			b.err = fmt.Errorf("fail to create kafka client: %w", err)
+
+			return
+		}
+		b.busOrderCreated = bus
+
+		b.processors = append(
+			b.processors,
+			processor.ProcessorFunc(func(ctx context.Context, wg *sync.WaitGroup) {
+				processor.WatchForShutdown(
+					b.ctx,
+					&b.wg,
+					processor.CloserFunc(b.kafkaClient.Close))
+			}))
 	})
 }
 
