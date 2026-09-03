@@ -8,10 +8,10 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	"github.com/MoM-Repo/worker-service/internal/app/config/section"
-	msentry "github.com/MoM-Repo/worker-service/internal/app/monitor/sentry"
-	mtracelog "github.com/MoM-Repo/worker-service/internal/app/monitor/tracelog"
-	"github.com/MoM-Repo/worker-service/internal/pkg/constant"
+	"github.com/bonnyped/worker-service/internal/app/config/section"
+	msentry "github.com/bonnyped/worker-service/internal/app/monitor/sentry"
+	mtracelog "github.com/bonnyped/worker-service/internal/app/monitor/tracelog"
+	"github.com/bonnyped/worker-service/internal/pkg/constant"
 )
 
 type (

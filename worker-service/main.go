@@ -6,9 +6,9 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/MoM-Repo/worker-service/cmd"
-	msentry "github.com/MoM-Repo/worker-service/internal/app/monitor/sentry"
-	"github.com/MoM-Repo/worker-service/internal/pkg/constant"
+	"github.com/bonnyped/worker-service/cmd"
+	msentry "github.com/bonnyped/worker-service/internal/app/monitor/sentry"
+	"github.com/bonnyped/worker-service/internal/pkg/constant"
 )
 
 func main() {
@@ -18,6 +18,7 @@ func main() {
 		Usage:   "MoM Boilerplate V2 — шаблон Go сервиса",
 		Commands: []*cli.Command{
 			cmd.WebServer(),
+			cmd.SubscribeOrderCreated(),
 		},
 		Flags: []cli.Flag{
 			&cli.BoolFlag{

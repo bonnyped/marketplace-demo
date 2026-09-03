@@ -11,7 +11,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/MoM-Repo/worker-service/internal/pkg/broker/codec"
+	"github.com/bonnyped/worker-service/internal/pkg/broker/codec"
 )
 
 const (

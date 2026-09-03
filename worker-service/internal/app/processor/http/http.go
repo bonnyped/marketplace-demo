@@ -11,11 +11,11 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/rs/zerolog/log"
 
-	"github.com/MoM-Repo/worker-service/internal/app/config/section"
-	"github.com/MoM-Repo/worker-service/internal/app/processor"
-	"github.com/MoM-Repo/worker-service/internal/app/util"
-	"github.com/MoM-Repo/worker-service/internal/pkg/http/httph"
-	"github.com/MoM-Repo/worker-service/internal/pkg/http/mzerolog"
+	"github.com/bonnyped/worker-service/internal/app/config/section"
+	"github.com/bonnyped/worker-service/internal/app/processor"
+	"github.com/bonnyped/worker-service/internal/app/util"
+	"github.com/bonnyped/worker-service/internal/pkg/http/httph"
+	"github.com/bonnyped/worker-service/internal/pkg/http/mzerolog"
 )
 
 // httpProc — HTTP сервер, реализующий интерфейс processor.Processor.

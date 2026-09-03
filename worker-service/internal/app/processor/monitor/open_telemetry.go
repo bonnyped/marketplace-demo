@@ -19,10 +19,10 @@ import (
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/MoM-Repo/worker-service/internal/app/config/section"
-	"github.com/MoM-Repo/worker-service/internal/app/processor"
-	"github.com/MoM-Repo/worker-service/internal/app/util"
-	"github.com/MoM-Repo/worker-service/internal/pkg/constant"
+	"github.com/bonnyped/worker-service/internal/app/config/section"
+	"github.com/bonnyped/worker-service/internal/app/processor"
+	"github.com/bonnyped/worker-service/internal/app/util"
+	"github.com/bonnyped/worker-service/internal/pkg/constant"
 )
 
 const (

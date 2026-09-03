@@ -13,7 +13,7 @@ if [ -z "$1" ] || [ -z "$2" ]; then
     echo -e "${RED}Ошибка: Не указаны обязательные параметры${NC}"
     echo ""
     echo "Использование: ./setup.sh NEW_PROJECT_NAME GITHUB_USERNAME"
-    echo "Пример: ./setup.sh my-awesome-service MoM-Repo"
+    echo "Пример: ./setup.sh my-awesome-service bonnyped"
     echo ""
     echo "Параметры:"
     echo "  NEW_PROJECT_NAME  - Имя нового проекта (например: order-service)"
@@ -24,7 +24,7 @@ fi
 NEW_NAME="$1"
 GITHUB_USER="$2"
 OLD_NAME="mom-boilerplate-v2"
-OLD_MODULE="github.com/MoM-Repo/mom-boilerplate-v2"
+OLD_MODULE="github.com/bonnyped/mom-boilerplate-v2"
 NEW_MODULE="github.com/$GITHUB_USER/$NEW_NAME"
 
 echo -e "${YELLOW}🚀 Переименование проекта...${NC}"
