@@ -209,7 +209,6 @@ func (b *Builder) BuildBrokerKafka() {
 		var err error
 		cfg := b.cfg.Broker.Kafka
 
-		// TODO: создайте общий Kafka-клиент через broker.NewKafkaClient
 		kafkaClient, err := broker.NewKafkaClient(broker.KafkaConfig{
 			Addresses:     cfg.Addresses,
 			ConsumerGroup: cfg.ConsumerGroup,
@@ -236,7 +235,7 @@ func (b *Builder) BuildBrokerKafka() {
 			group,
 		)
 		if err != nil {
-			b.err = fmt.Errorf("fail to create kafka client: %w", err)
+			b.err = fmt.Errorf("fail to create a bus: %w", err)
 
 			return
 		}
