@@ -9,19 +9,23 @@ import (
 	"github.com/bonnyped/order-service/internal/app/entity"
 	"github.com/bonnyped/order-service/internal/app/repository"
 	"github.com/bonnyped/order-service/internal/app/service"
+	"github.com/bonnyped/order-service/internal/pkg/broker"
 	catalogv1 "github.com/bonnyped/order-service/internal/pkg/grpc/gen/catalog/v1"
 	"github.com/gofrs/uuid"
+	"github.com/rs/zerolog/log"
 )
 
 type srv struct {
-	repoOrder   repository.Order
-	catalogGrpc ccatalog.Client
+	repoOrder       repository.Order
+	catalogGrpc     ccatalog.Client
+	busOrderCreated broker.Bus[entity.EventOrderCreated]
 }
 
-func NewService(repoOrder repository.Order, catalogGrpc ccatalog.Client) service.Order {
+func NewService(repoOrder repository.Order, catalogGrpc ccatalog.Client, busOrderCreated broker.Bus[entity.EventOrderCreated]) service.Order {
 	return &srv{
-		repoOrder:   repoOrder,
-		catalogGrpc: catalogGrpc,
+		repoOrder:       repoOrder,
+		catalogGrpc:     catalogGrpc,
+		busOrderCreated: busOrderCreated,
 	}
 }
 
@@ -88,6 +92,44 @@ func (s *srv) Create(ctx context.Context, req entity.RequestOrderCreate) (entity
 
 	if err = s.repoOrder.Create(ctx, order); err != nil {
 		return entity.Order{}, fmt.Errorf("fail to create order: %w", err)
+	}
+
+	var userGUID *string
+
+	if order.UserGUID != nil {
+		value := order.UserGUID.String()
+		userGUID = &value
+	}
+
+	eventItems := make([]entity.EventOrderCreatedItem, len(order.Items))
+
+	for i, item := range order.Items {
+		eventItems[i] = entity.EventOrderCreatedItem{
+			ProductGUID: item.ProductGUID.String(),
+			Quantity:    item.Quantity,
+			UnitPrice:   item.UnitPrice,
+		}
+	}
+
+	ev := entity.EventOrderCreated{
+		OrderGUID:  order.GUID.String(),
+		UserGUID:   userGUID,
+		Currency:   order.Currency,
+		TotalPrice: order.TotalPrice,
+		Items:      eventItems,
+		CreatedAt:  order.CreatedAt.UTC().Format(time.RFC3339),
+	}
+
+	if err := s.busOrderCreated.Send(
+		ctx,
+		&ev,
+		entity.BrokerHeaderOrderCreatedType(),
+		entity.BrokerHeaderOrderCreatedEventID(),
+	); err != nil {
+		log.Error().
+			Err(err).
+			EmbedObject(ev).
+			Msg("failed to publish order.created")
 	}
 
 	return order, nil
