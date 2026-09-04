@@ -1,4 +1,4 @@
-module github.com/MoM-Repo/worker-service
+module github.com/bonnyped/worker-service
 
 go 1.25.0
 

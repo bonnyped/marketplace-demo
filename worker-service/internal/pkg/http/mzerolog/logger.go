@@ -8,7 +8,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	"github.com/MoM-Repo/worker-service/internal/pkg/http/httph"
+	"github.com/bonnyped/worker-service/internal/pkg/http/httph"
 )
 
 type middleware struct {

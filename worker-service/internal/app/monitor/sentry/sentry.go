@@ -9,7 +9,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	"github.com/MoM-Repo/worker-service/internal/app/config/section"
+	"github.com/bonnyped/worker-service/internal/app/config/section"
 )
 
 const flushTimeout = 5 * time.Second

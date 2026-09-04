@@ -14,8 +14,8 @@ import (
 
 	"github.com/IBM/sarama"
 
-	"github.com/MoM-Repo/worker-service/internal/pkg/broker"
-	"github.com/MoM-Repo/worker-service/internal/pkg/broker/codec"
+	"github.com/bonnyped/worker-service/internal/pkg/broker"
+	"github.com/bonnyped/worker-service/internal/pkg/broker/codec"
 )
 
 type testEvent struct {

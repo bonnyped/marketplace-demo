@@ -6,7 +6,7 @@ import (
 
 	"github.com/gorilla/mux"
 
-	"github.com/MoM-Repo/worker-service/internal/pkg/http/httph"
+	"github.com/bonnyped/worker-service/internal/pkg/http/httph"
 )
 
 // reg — хелпер для регистрации route.
