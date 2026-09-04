@@ -140,7 +140,8 @@ func (b *Builder) BuildConsumerOrderCreated() {
 
 		bus, err := broker.NewBus(b.kafkaClient, codec, topic, group)
 		if err != nil {
-			b.err = err
+			b.err = fmt.Errorf("init order.created bus: %w", err)
+
 			return
 		}
 		b.busOrderCreated = bus
