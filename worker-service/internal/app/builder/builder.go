@@ -21,6 +21,7 @@ import (
 	eprocessor "github.com/bonnyped/worker-service/internal/app/processor/event"
 	rprocessor "github.com/bonnyped/worker-service/internal/app/processor/http"
 	mmonitor "github.com/bonnyped/worker-service/internal/app/processor/monitor"
+	rcredis "github.com/bonnyped/worker-service/internal/app/repository/conn/redis"
 	"github.com/bonnyped/worker-service/internal/app/util"
 	"github.com/bonnyped/worker-service/internal/pkg/broker"
 	"github.com/bonnyped/worker-service/internal/pkg/broker/codec"
@@ -48,6 +49,7 @@ type Builder struct {
 	// Шина события order.created (consumer)
 	busOrderCreated broker.Bus[entity.EventOrderCreated]
 
+	connRedis *rcredis.Client
 	// TODO: добавить зависимости по мере появления (repositories, services, handlers, monitors).
 }
 
@@ -73,7 +75,8 @@ func NewBuilder(cCtx *cli.Context) *Builder {
 // BuildConfig загружает конфигурацию из .env и переменных окружения.
 // Можно передать injectors для модификации конфига после загрузки.
 func (b *Builder) BuildConfig(injectors ...func(c *config.Config)) {
-	b.buildConfig(config.LoadArgs{}, injectors)
+	b.buildConfig(
+		config.LoadArgs{}, injectors)
 }
 
 func (b *Builder) buildConfig(args config.LoadArgs, injectors []func(c *config.Config)) {
@@ -191,6 +194,21 @@ func (b *Builder) BuildProcHttp() {
 		cfg := config.Root.Processor.WebServer
 		proc := rprocessor.NewHTTP(b.middlewares, cfg)
 		b.processors = append(b.processors, proc)
+	})
+}
+
+// BuildConnRedis открывает подключение к Redis и проверяет его через Ping.
+func (b *Builder) BuildConnRedis() {
+	b.exec(func(b *Builder) {
+		cfg := config.Root.Repository.Redis
+		conn, err := rcredis.NewClient(b.ctx, cfg)
+		if err != nil {
+			b.err = fmt.Errorf("fail to build redis conn: %w", err)
+
+			return
+		}
+
+		b.connRedis = conn
 	})
 }
 
