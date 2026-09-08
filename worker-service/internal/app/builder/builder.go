@@ -27,6 +27,7 @@ import (
 	rcurrency "github.com/bonnyped/worker-service/internal/app/repository/currency"
 	"github.com/bonnyped/worker-service/internal/app/service"
 	scurrency "github.com/bonnyped/worker-service/internal/app/service/currency"
+	sdelivery "github.com/bonnyped/worker-service/internal/app/service/delivery"
 	"github.com/bonnyped/worker-service/internal/app/util"
 	"github.com/bonnyped/worker-service/internal/pkg/broker"
 	"github.com/bonnyped/worker-service/internal/pkg/broker/codec"
@@ -53,6 +54,8 @@ type Builder struct {
 
 	// Шина события order.created (consumer)
 	busOrderCreated broker.Bus[entity.EventOrderCreated]
+	// Шина события order.delivery.calculated (producer)
+	busOrderDeliveryCalculated broker.Bus[entity.EventOrderDeliveryCalculated]
 
 	connRedis *rcredis.Client
 	// Внешние клиенты
@@ -63,7 +66,7 @@ type Builder struct {
 
 	// Сервисы
 	currencyService service.Currency
-	// TODO: добавить зависимости по мере появления (repositories, services, handlers, monitors).
+	deliveryService service.Delivery
 }
 
 // NewBuilder создаёт новый Builder и настраивает обработку сигналов OS.
@@ -167,9 +170,38 @@ func (b *Builder) BuildConsumerOrderCreated() {
 		}
 		b.busOrderCreated = bus
 
-		h := eorder.NewHandler()
-		b.processors = append(b.processors, eprocessor.NewOrderCreatedEventsCatcher(h, bus))
+		handler := eorder.NewHandler(b.deliveryService, b.busOrderDeliveryCalculated)
+		b.processors = append(b.processors, eprocessor.NewOrderCreatedEventsCatcher(handler, bus))
+	}, b.kafkaClient, b.deliveryService, b.busOrderDeliveryCalculated)
+}
+
+// BuildBusOrderDeliveryCalculated создаёт publish-шину топика order.delivery.calculated.
+func (b *Builder) BuildBusOrderDeliveryCalculated() {
+	b.exec(func(b *Builder) {
+		cfg := config.Root.Broker.Kafka
+		codec := codec.NewCodecJson[entity.EventOrderDeliveryCalculated]()
+
+		bus, err := broker.NewBus[entity.EventOrderDeliveryCalculated](
+			b.kafkaClient,
+			codec,
+			cfg.ModelOrder.DeliveryCalculated.Topic,
+			cfg.ConsumerGroup,
+		)
+		if err != nil {
+			b.err = err
+
+			return
+		}
+
+		b.busOrderDeliveryCalculated = bus
 	}, b.kafkaClient)
+}
+
+// BuildServiceDelivery собирает сервис расчёта доставки (база 10 EUR -> валюта заказа).
+func (b *Builder) BuildServiceDelivery() {
+	b.exec(func(b *Builder) {
+		b.deliveryService = sdelivery.NewService(b.currencyService)
+	}, b.currencyService)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
