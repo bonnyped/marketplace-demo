@@ -115,3 +115,27 @@ func (r *repoPg) List(ctx context.Context, status *string, userGUID *uuid.UUID) 
 
 	return orders, nil
 }
+
+func (r *repoPg) UpdateDeliveryPrice(ctx context.Context, order entity.Order) (bool, error) {
+	result := r.conn.
+		GetDB(ctx).
+		WithContext(ctx).
+		Model(&entity.Order{}).
+		Where("guid = ?", order.GUID).
+		Where("status = ?", entity.OrderStatusPending).
+		UpdateColumns(map[string]interface{}{
+			"status":         entity.OrderStatusDeliveryCalculated,
+			"delivery_price": order.DeliveryPrice,
+			"updated_at":     order.UpdatedAt,
+		})
+
+	if result.Error != nil {
+		return false, fmt.Errorf("UodateDelivery: %w", result.Error)
+	}
+
+	if result.RowsAffected == 0 {
+		return false, nil
+	}
+
+	return true, nil
+}

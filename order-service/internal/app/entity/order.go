@@ -9,8 +9,10 @@ import (
 )
 
 const (
-	tableNameOrder     = "orders"
-	tableNameOrderItem = "order_items"
+	tableNameOrder                = "orders"
+	tableNameOrderItem            = "order_items"
+	OrderStatusPending            = "pending"
+	OrderStatusDeliveryCalculated = "delivery_calculated"
 )
 
 type Order struct {
@@ -71,6 +73,21 @@ type EventOrderCreatedItem struct {
 	ProductGUID string `json:"product_guid"`
 	Quantity    int    `json:"quantity"`
 	UnitPrice   int64  `json:"unit_price"`
+}
+
+// EventOrderDeliveryCalculated — результат расчёта доставки. Деньги в копейках
+// (int64), как TotalPrice; currency — код валюты заказа.
+type EventOrderDeliveryCalculated struct {
+	OrderGUID     string `json:"order_guid"`
+	DeliveryPrice int64  `json:"delivery_price"`
+	Currency      string `json:"currency"`
+	CalculatedAt  string `json:"calculated_at"`
+}
+
+func (e EventOrderDeliveryCalculated) MarshalZerologObject(ev *zerolog.Event) {
+	ev.Str("order_guid", e.OrderGUID).
+		Int64("delivery_price", e.DeliveryPrice).
+		Str("currency", e.Currency)
 }
 
 ////////////////////////////////////////////////////////////////////////////////

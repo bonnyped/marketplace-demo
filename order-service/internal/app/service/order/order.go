@@ -84,7 +84,7 @@ func (s *srv) Create(ctx context.Context, req entity.RequestOrderCreate) (entity
 		UserGUID:   req.UserGUID,
 		TotalPrice: totalPrice,
 		Currency:   req.Currency,
-		Status:     "pending",
+		Status:     entity.OrderStatusPending,
 		CreatedAt:  now,
 		UpdatedAt:  now,
 		Items:      items,
@@ -194,4 +194,40 @@ func (s *srv) Delete(ctx context.Context, guid uuid.UUID) error {
 
 func (s *srv) List(ctx context.Context, req entity.RequestOrderList) ([]entity.Order, error) {
 	return s.repoOrder.List(ctx, req.Status, req.UserGUID)
+}
+
+func (s *srv) UpdateDeliveryPrice(ctx context.Context, guid uuid.UUID, calculatedPrice int64) error {
+	var (
+		err     error
+		updated bool
+	)
+
+	err = s.repoOrder.InsideTx(ctx, func(ctx context.Context) error {
+		updated, err = s.repoOrder.UpdateDeliveryPrice(ctx, entity.Order{
+			GUID:          guid,
+			DeliveryPrice: calculatedPrice,
+			UpdatedAt:     time.Now(),
+		})
+		if err != nil {
+			return fmt.Errorf("UpdateDeliveryPrice: %w", err)
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		return fmt.Errorf("update delivery price failed: %w", err)
+	} else {
+		if !updated {
+			log.Warn().
+				Str("rows affected:", "0").
+				Send()
+		} else {
+			log.Info().
+				Str("updated order:", guid.String()).
+				Send()
+		}
+	}
+
+	return nil
 }

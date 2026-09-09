@@ -17,6 +17,7 @@ func main() {
 		Usage:   "Order management service",
 		Commands: []*cli.Command{
 			cmd.WebServer(),
+			cmd.SubDeliveryCalculated(),
 		},
 		Flags: []cli.Flag{
 			&cli.BoolFlag{
