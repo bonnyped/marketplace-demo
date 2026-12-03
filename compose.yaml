@@ -1,0 +1,138 @@
+name: marketplace-demo
+
+x-order-environment: &order-environment
+  APP_REPOSITORY_POSTGRES_ADDRESS: orders-db:5432
+  APP_REPOSITORY_POSTGRES_NAME: orders
+  APP_REPOSITORY_POSTGRES_USERNAME: demo
+  APP_REPOSITORY_POSTGRES_PASSWORD: "${DEMO_POSTGRES_PASSWORD:-demo-local}"
+  APP_CLIENT_CATALOG_GRPC_ADDRESS: catalog:50051
+  APP_BROKER_KAFKA_ADDRESSES: kafka:9092
+  APP_BROKER_KAFKA_CONSUMER_GROUP: delivery-results
+
+services:
+  catalog-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: catalog
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: "${DEMO_POSTGRES_PASSWORD:-demo-local}"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "demo", "-d", "catalog"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  orders-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: "${DEMO_POSTGRES_PASSWORD:-demo-local}"
+    volumes:
+      - ./order-service/migration/postgres/001_create_orders.up.sql:/docker-entrypoint-initdb.d/001.sql:ro
+      - ./order-service/migration/postgres/002_create_order_items.up.sql:/docker-entrypoint-initdb.d/002.sql:ro
+      - ./order-service/migration/postgres/003_add_delivery_price.up.sql:/docker-entrypoint-initdb.d/003.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "demo", "-d", "orders"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:4.3.0
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "kafka:9092"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  kafka-topics:
+    image: apache/kafka:4.3.0
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for topic in order.created order.delivery.calculated; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  demo-rates:
+    image: python:3.13-alpine
+    command: ["python", "-u", "/demo/rates.py"]
+    volumes:
+      - ./demo/rates.py:/demo/rates.py:ro
+
+  catalog:
+    build: ./catalog-service
+    environment:
+      APP_REPOSITORY_POSTGRES_ADDRESS: catalog-db:5432
+      APP_REPOSITORY_POSTGRES_NAME: catalog
+      APP_REPOSITORY_POSTGRES_USERNAME: demo
+      APP_REPOSITORY_POSTGRES_PASSWORD: "${DEMO_POSTGRES_PASSWORD:-demo-local}"
+    ports:
+      - "127.0.0.1:${DEMO_CATALOG_PORT:-8080}:8080"
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+
+  orders:
+    build: ./order-service
+    environment: *order-environment
+    ports:
+      - "127.0.0.1:${DEMO_ORDERS_PORT:-8082}:8082"
+    depends_on:
+      orders-db:
+        condition: service_healthy
+      kafka-topics:
+        condition: service_completed_successfully
+      catalog:
+        condition: service_started
+
+  delivery-results:
+    build: ./order-service
+    command: ["subscribe-delivery-calculated"]
+    environment: *order-environment
+    depends_on:
+      orders-db:
+        condition: service_healthy
+      kafka-topics:
+        condition: service_completed_successfully
+
+  worker:
+    build: ./worker-service
+    command: ["subscribe-order-created"]
+    environment:
+      APP_BROKER_KAFKA_ADDRESSES: kafka:9092
+      APP_BROKER_KAFKA_CONSUMER_GROUP: delivery-worker
+      APP_REPOSITORY_REDIS_ADDRESS: redis:6379
+      APP_CLIENT_FIXER_API_KEY: demo-key
+      APP_CLIENT_FIXER_BASE_URL: http://demo-rates:8080
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka-topics:
+        condition: service_completed_successfully
+      demo-rates:
+        condition: service_started

@@ -1,0 +1,36 @@
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/urfave/cli/v2"
+
+	"github.com/bonnyped/worker-service/cmd"
+	msentry "github.com/bonnyped/worker-service/internal/app/monitor/sentry"
+	"github.com/bonnyped/worker-service/internal/pkg/constant"
+)
+
+func main() {
+	app := &cli.App{
+		Name:    constant.AppName,
+		Version: constant.Version,
+		Usage:   "Воркер расчёта стоимости доставки",
+		Commands: []*cli.Command{
+			cmd.WebServer(),
+			cmd.SubscribeOrderCreated(),
+		},
+		Flags: []cli.Flag{
+			&cli.BoolFlag{
+				Name:  "no-json",
+				Usage: "Человеко-читаемый формат логов вместо JSON",
+			},
+		},
+	}
+
+	defer msentry.Flush()
+
+	if err := app.Run(os.Args); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
+}

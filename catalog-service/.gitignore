@@ -1,0 +1,33 @@
+# Build outputs
+bin/
+*.exe
+*.out
+*.test
+
+# Dependencies
+vendor/
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*.bak
+
+# Logs and temp
+*.log
+*.tmp
+
+# Coverage
+coverage.out
+coverage.html
+
+# Local test-case planning notes
+test-case-plans/
+
+# macOS
+.DS_Store
+
+# ВАЖНО: В реальных проектах .env ДОЛЖЕН быть в .gitignore!
+# Секреты не должны попадать в репозиторий.
+# .env
+coverage.html
