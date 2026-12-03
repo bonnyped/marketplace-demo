@@ -1,0 +1,367 @@
+package builder
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"reflect"
+	"sync"
+	"syscall"
+
+	ccatalog "github.com/bonnyped/order-service/internal/app/client/catalog"
+	cgrpc "github.com/bonnyped/order-service/internal/app/client/catalog/grpc"
+	"github.com/bonnyped/order-service/internal/app/config"
+	"github.com/bonnyped/order-service/internal/app/constant"
+	"github.com/bonnyped/order-service/internal/app/entity"
+	eorder "github.com/bonnyped/order-service/internal/app/handler/event/order"
+	rhandler "github.com/bonnyped/order-service/internal/app/handler/http"
+	rhealth "github.com/bonnyped/order-service/internal/app/handler/http/health"
+	horder "github.com/bonnyped/order-service/internal/app/handler/http/order"
+	"github.com/bonnyped/order-service/internal/app/processor"
+	eprocessor "github.com/bonnyped/order-service/internal/app/processor/event"
+	rprocessor "github.com/bonnyped/order-service/internal/app/processor/http"
+	mmonitor "github.com/bonnyped/order-service/internal/app/processor/monitor"
+	"github.com/bonnyped/order-service/internal/app/repository"
+	rcpostgres "github.com/bonnyped/order-service/internal/app/repository/conn/postgres"
+	porder "github.com/bonnyped/order-service/internal/app/repository/order"
+	"github.com/bonnyped/order-service/internal/app/service"
+	sorder "github.com/bonnyped/order-service/internal/app/service/order"
+	"github.com/bonnyped/order-service/internal/pkg/broker"
+	"github.com/bonnyped/order-service/internal/pkg/broker/codec"
+	"github.com/rs/zerolog/log"
+	"github.com/urfave/cli/v2"
+	"google.golang.org/grpc"
+)
+
+type Builder struct {
+	cCtx *cli.Context
+	ctx  context.Context
+	wg   sync.WaitGroup
+	err  error
+	cfg  config.Config
+
+	chErrors chan error
+
+	connPostgres *rcpostgres.Client
+
+	orderRepo repository.Order
+
+	orderService service.Order
+
+	healthHandler         rhandler.Health
+	orderHandler          rhandler.Order
+	catalogV1Client       ccatalog.Client
+	catalogGrpcConn       *grpc.ClientConn
+	kafkaClient           *broker.KafkaClient
+	busOrderCreated       broker.Bus[entity.EventOrderCreated]
+	busDeliveryCalculated broker.Bus[entity.EventOrderDeliveryCalculated]
+
+	processors      []processor.Processor
+	otelServiceName string
+}
+
+func NewBuilder(cCtx *cli.Context) *Builder {
+	b := Builder{
+		cCtx:     cCtx,
+		chErrors: make(chan error, 4096),
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	b.ctx = ctx
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+
+	go b.waitForSignal(sig, cancel)
+
+	go b.printErrors()
+
+	b.healthHandler = rhealth.NewHandler()
+
+	return &b
+}
+
+func (b *Builder) BuildConfig() {
+	b.exec(func(b *Builder) {
+		b.buildConfig()
+	})
+}
+
+func (b *Builder) Run() {
+	if b.ctx.Err() != nil {
+		log.Info().Msg("Shutdown during initialization")
+		return
+	}
+	if b.err != nil {
+		log.Fatal().Err(b.err).Msg("Failed to initialize application")
+	}
+	log.Info().Msg("Application initialized")
+	defer log.Info().Msg("Application completed")
+
+	for _, proc := range b.processors {
+		proc.StartAsync(b.ctx, &b.wg)
+	}
+
+	b.wg.Wait()
+}
+
+// //////////////////////////////////////////////////////////////////////////////
+// /// REPOSITORY CONNECTIONS ///////////////////////////////////////////////////
+// //////////////////////////////////////////////////////////////////////////////
+func (b *Builder) BuildRepoConnPostgres() {
+	b.exec(func(b *Builder) {
+		connPostgres, err := rcpostgres.NewClient(b.ctx, b.cfg.Repository.Postgres)
+		if err != nil {
+			b.err = err
+			return
+		}
+		b.connPostgres = connPostgres
+	})
+}
+
+// //////////////////////////////////////////////////////////////////////////////
+// /// PROCESSORS ///////////////////////////////////////////////////////////////
+// //////////////////////////////////////////////////////////////////////////////
+func (b *Builder) BuildProcHttp() {
+	b.exec(func(b *Builder) {
+		b.processors = append(b.processors,
+			rprocessor.NewHTTP(b.otelServiceName, b.healthHandler, b.orderHandler,
+				b.cfg.Processor.WebServer))
+	}, b.healthHandler, b.orderHandler)
+}
+
+func (b *Builder) BuildProcOrderCalculate() {
+	b.exec(func(b *Builder) {
+		httpProc := rprocessor.NewHTTP(
+			b.otelServiceName,
+			b.healthHandler,
+			nil,
+			b.cfg.Processor.WebServer)
+
+		deliveryCatcherProc := eprocessor.NewDeliveryCalculatedEventsCatcher(
+			eorder.NewHandler(b.orderService),
+			b.busDeliveryCalculated)
+
+		b.processors = append(
+			b.processors,
+			httpProc,
+			deliveryCatcherProc,
+		)
+	}, b.healthHandler, b.orderService, b.cfg, b.busDeliveryCalculated)
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///// REPOSITORIES /////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+
+func (b *Builder) BuildRepoOrder() {
+	b.exec(func(b *Builder) {
+		b.orderRepo = porder.NewRepo(b.connPostgres)
+	}, b.connPostgres)
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///// SERVICES /////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+
+func (b *Builder) BuildServiceOrder() {
+	b.exec(func(b *Builder) {
+		b.orderService = sorder.NewService(
+			b.orderRepo,
+			b.catalogV1Client,
+			b.busOrderCreated,
+		)
+	}, b.orderRepo, b.catalogV1Client, b.busOrderCreated)
+}
+
+func (b *Builder) BuildServiceOrderConsumer() {
+	b.exec(func(b *Builder) {
+		b.orderService = sorder.NewService(
+			b.orderRepo,
+			nil,
+			nil,
+		)
+	}, b.orderRepo)
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///// HANDLERS /////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+
+func (b *Builder) BuildHandlerOrder() {
+	b.exec(func(b *Builder) {
+		b.orderHandler = horder.NewHandler(b.orderService)
+	}, b.orderService)
+}
+
+func (b *Builder) BuildClientGrpcCatalogV1() {
+	b.exec(func(b *Builder) {
+		c, conn, err := cgrpc.NewClient(b.cfg.Client.Catalog.GrpcAddress)
+		if err != nil {
+			b.err = err
+			return
+		}
+
+		err = c.Ping(b.ctx)
+		if err != nil {
+			_ = conn.Close()
+			b.err = err
+			return
+		}
+
+		b.catalogV1Client = c
+		b.catalogGrpcConn = conn
+		processor.WatchForShutdown(b.ctx, &b.wg, processor.CloserFunc(conn.Close))
+	})
+}
+
+// func (b *Builder) BuildOrderCalculateHandler(){
+// 	b.exec(func(b *Builder) {
+// 		eorder.NewHandler(b.orderService)
+// 	})
+// }
+
+func (b *Builder) BuildMonitorOpenTelemetry() {
+	cfg := b.cfg.Monitor.OpenTelemetry
+	if !cfg.Enabled {
+		log.Warn().Msg("OpenTelemetry is disabled by config")
+		return
+	}
+
+	b.exec(func(b *Builder) {
+		proc, err := mmonitor.NewOpenTelemetryController(b.ctx, b.cfg.Monitor.Environment, cfg)
+		if err != nil {
+			b.err = fmt.Errorf("init OpenTelemetry: %w", err)
+			return
+		}
+		b.processors = append(b.processors, proc)
+		b.otelServiceName = constant.AppName
+	})
+}
+
+// //////////////////////////////////////////////////////////////////////////////
+// /// BROKER ///////////////////////////////////////////////////////////////////
+// //////////////////////////////////////////////////////////////////////////////
+
+func (b *Builder) BuildBrokerKafka() {
+	b.exec(func(b *Builder) {
+		var err error
+		cfg := b.cfg.Broker.Kafka
+
+		kafkaClient, err := broker.NewKafkaClient(broker.KafkaConfig{
+			Addresses:     cfg.Addresses,
+			ConsumerGroup: cfg.ConsumerGroup,
+			ClientID:      cfg.ClientID,
+		})
+		if err != nil {
+			b.err = fmt.Errorf("fail to create kafka client: %w", err)
+
+			return
+		}
+
+		b.kafkaClient = kafkaClient
+
+		b.processors = append(
+			b.processors,
+			processor.ProcessorFunc(func(ctx context.Context, wg *sync.WaitGroup) {
+				processor.WatchForShutdown(
+					b.ctx,
+					&b.wg,
+					processor.CloserFunc(b.kafkaClient.Close))
+			}))
+	})
+}
+
+func (b *Builder) BuildBusOrderCreated() {
+	b.exec(func(b *Builder) {
+		cfg := b.cfg.Broker.Kafka
+
+		codecJSON := codec.NewCodecJson[entity.EventOrderCreated]()
+		topic := cfg.ModelOrder.Created.Topic
+
+		group := broker.Coalesce(
+			cfg.ModelOrder.Created.ConsumerGroup,
+			b.kafkaClient.DefaultConsumerGroup())
+
+		bus, err := broker.NewBus(
+			b.kafkaClient,
+			codecJSON,
+			topic,
+			group,
+		)
+		if err != nil {
+			b.err = fmt.Errorf("fail to create a bus: %w", err)
+
+			return
+		}
+		b.busOrderCreated = bus
+	}, b.kafkaClient)
+}
+
+func (b *Builder) BuildBusDeliveryCalculated() {
+	b.exec(func(b *Builder) {
+		cfg := b.cfg.Broker.Kafka
+
+		codecJSON := codec.NewCodecJson[entity.EventOrderDeliveryCalculated]()
+		topic := cfg.ModelOrder.DeliveryCalculated.Topic
+
+		group := b.kafkaClient.DefaultConsumerGroup()
+
+		bus, err := broker.NewBus(
+			b.kafkaClient,
+			codecJSON,
+			topic,
+			group,
+		)
+		if err != nil {
+			b.err = fmt.Errorf("fail to create a bus: %w", err)
+
+			return
+		}
+		b.busDeliveryCalculated = bus
+	}, b.kafkaClient)
+}
+
+// //////////////////////////////////////////////////////////////////////////////
+// /// PRIVATE //////////////////////////////////////////////////////////////////
+// //////////////////////////////////////////////////////////////////////////////
+func (b *Builder) buildConfig() {
+	config.Load(config.LoadArgs{
+		Output:          b.cCtx.App.Writer,
+		EnableSimpleLog: b.cCtx.Bool("no-json"),
+	})
+
+	b.cfg = config.Root
+}
+
+func (b *Builder) exec(cb func(b *Builder), requiredArgs ...any) {
+	if b.err != nil || b.ctx.Err() != nil {
+		return
+	}
+
+	for i, requiredArg := range requiredArgs {
+		rv := reflect.ValueOf(requiredArg)
+		if !rv.IsValid() {
+			b.err = fmt.Errorf("BUG: required argument #%d is nil (check dependencies)", i)
+			return
+		}
+		if rv.Type().Kind() == reflect.Struct || !rv.IsZero() {
+			continue
+		}
+		b.err = fmt.Errorf("BUG: required %s, but empty", rv.Type().String())
+		return
+	}
+
+	cb(b)
+}
+
+func (b *Builder) waitForSignal(sig chan os.Signal, cancelFunc func()) {
+	log.Info().Str("signal", (<-sig).String()).Msg("Shutdown is requested")
+	cancelFunc()
+}
+
+func (b *Builder) printErrors() {
+	for err := range b.chErrors {
+		log.Error().Err(err).Msg("Got new error")
+	}
+}
