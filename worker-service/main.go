@@ -15,7 +15,7 @@ func main() {
 	app := &cli.App{
 		Name:    constant.AppName,
 		Version: constant.Version,
-		Usage:   "MoM Boilerplate V2 — шаблон Go сервиса",
+		Usage:   "Воркер расчёта стоимости доставки",
 		Commands: []*cli.Command{
 			cmd.WebServer(),
 			cmd.SubscribeOrderCreated(),
